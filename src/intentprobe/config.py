@@ -37,6 +37,9 @@ def setup_logging() -> logging.Logger:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
+    # The HF libraries log every web request at INFO; the client is called httpx or httpx2
+    for noisy in ["httpx", "httpx2"]:
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     return logging.getLogger("intentprobe")
 
 

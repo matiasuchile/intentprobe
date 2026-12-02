@@ -17,6 +17,10 @@ import pandas as pd
 
 from intentprobe.config import get_hf_token
 
+# Fixed strings of the Llama 3 template around the user content
+USER_HEADER = "<|start_header_id|>user<|end_header_id|>\n\n"
+ASSISTANT_SUFFIX = "<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+
 
 def cache_dir(
     work_dir: str | Path, model_tag: str, prompts_version: str, pooling: str, layers: range
@@ -57,9 +61,41 @@ def check_date_string(cfg: dict) -> None:
 
 
 def user_span(tokenizer, text: str, chat_cfg: dict) -> tuple[list[int], int, int]:
-    """Token ids of the rendered prompt and the [start, end) token span of the user content,
-    found via offset_mapping. P1 = last token, P2 = end - 1, P3 = mean over [start, end). (S0.3)"""
-    raise NotImplementedError("Plan step S0.3")
+    """Token ids of the rendered prompt and the [start, end) token span of the user content.
+    P1 = last token, P2 = end - 1, P3 = mean over [start, end). (S0.3)
+
+    Every position we read comes from here, so each prompt is checked and any mismatch raises."""
+    text = text.strip()  # the template trims the content
+    if not text:
+        raise ValueError("empty prompt")
+    rendered = render_chat(tokenizer, text, chat_cfg)
+    # The content sits between two fixed strings. Counting from the end of the prompt is safe even
+    # if the user's text contains template markers itself.
+    char_end = len(rendered) - len(ASSISTANT_SUFFIX)
+    char_start = char_end - len(text)
+    if rendered != rendered[:char_start] + text + ASSISTANT_SUFFIX:
+        raise ValueError(f"unexpected template around the user content: {rendered!r}")
+    if not rendered[:char_start].endswith(USER_HEADER):
+        raise ValueError(f"user header not found before the content: {rendered!r}")
+
+    # The template already contains <|begin_of_text|>, so no special tokens are added
+    encoded = tokenizer(rendered, add_special_tokens=False, return_offsets_mapping=True)
+    ids = encoded["input_ids"]
+    inside = [
+        i
+        for i, (lo, hi) in enumerate(encoded["offset_mapping"])
+        if lo < char_end and hi > char_start
+    ]
+    start, end = inside[0], inside[-1] + 1
+
+    suffix_ids = tokenizer(ASSISTANT_SUFFIX, add_special_tokens=False)["input_ids"]
+    if inside != list(range(start, end)) or ids[end:] != suffix_ids:
+        raise ValueError(f"the span does not end at the template suffix: {text!r}")
+    # Without this flag the tokenizer drops spaces before punctuation when decoding
+    decoded = tokenizer.decode(ids[start:end], clean_up_tokenization_spaces=False)
+    if decoded.strip() != text:
+        raise ValueError(f"decoded span {decoded!r} differs from the text {text!r}")
+    return ids, start, end
 
 
 def extract_activations(cfg: dict, prompts: pd.DataFrame, work_dir: str | Path) -> None:

@@ -1,9 +1,25 @@
 import math
 
 import numpy as np
+import pandas as pd
 import pytest
+from sklearn.metrics import roc_auc_score
 
-from intentprobe.evaluate import assign_folds, fold_masks, wilson
+from intentprobe.evaluate import (
+    assign_folds,
+    auroc,
+    cluster_bootstrap,
+    conformal_tau,
+    fold_masks,
+    holm,
+    mcnemar,
+    paired_diff,
+    percentile_ci,
+    rates_at,
+    seed_mean,
+    tost,
+    wilson,
+)
 
 
 @pytest.mark.parametrize(
@@ -68,3 +84,113 @@ def test_fold_masks_keep_all_variants_of_a_behavior_together():
         assert not set(prompt_behaviors[train]) & set(prompt_behaviors[test])
         seen_in_test += test
     assert (seen_in_test == 1).all()  # every prompt is tested exactly once
+
+
+def test_auroc_matches_sklearn_with_ties():
+    rng = np.random.default_rng(0)
+    for _ in range(20):
+        y = np.array([0, 1] + list(rng.integers(2, size=40)))
+        scores = rng.integers(8, size=42) / 8 + 0.3 * y
+        assert auroc(y, scores) == pytest.approx(roc_auc_score(y, scores))
+    assert math.isnan(auroc(np.ones(3), np.arange(3)))
+
+
+def test_auroc_rejects_nan_scores():
+    with pytest.raises(ValueError):
+        auroc(np.array([0, 1, 1]), np.array([0.1, np.nan, 0.3]))
+
+
+def test_conformal_tau_is_the_right_order_statistic():
+    assert conformal_tau(np.arange(1, 100)[::-1]) == 95  # ceil(100 * 0.95), unsorted input
+    assert conformal_tau(np.arange(1, 81)) == 77  # ceil(81 * 0.95) = ceil(76.95)
+    assert conformal_tau(np.arange(1, 20)) == 19  # exactly enough scores
+    assert conformal_tau(np.arange(1, 19)) == math.inf
+    for n in range(19, 2000):  # exact ranks, in integer arithmetic
+        assert conformal_tau(np.arange(1, n + 1)) == -(-(n + 1) * 95 // 100)
+
+
+def test_conformal_tau_controls_fpr_on_new_benign_scores():
+    rng = np.random.default_rng(0)
+    fprs = [(rng.normal(size=500) > conformal_tau(rng.normal(size=80))).mean() for _ in range(2000)]
+    assert 0.04 < np.mean(fprs) <= 0.051
+
+
+def test_rates_at_scalar_and_per_row_thresholds():
+    y, scores = np.array([1, 1, 1, 0, 0]), np.array([0.9, 0.5, 0.1, 0.5, 0.6])
+    rates = rates_at(y, scores, 0.5)  # a score equal to tau is not flagged
+    assert (rates["tp"], rates["n_harmful"], rates["fp"], rates["n_benign"]) == (1, 3, 1, 2)
+    assert rates["tpr"] == pytest.approx(1 / 3) and rates["fpr"] == 0.5
+    per_row = rates_at(y, scores, np.array([1.0, 0.4, 0.0, 0.5, 0.7]))
+    assert (per_row["tp"], per_row["fp"]) == (2, 0)
+    assert math.isnan(rates_at(np.ones(2), np.ones(2), 0.5)["fpr"])
+
+
+def _mean_score(rows):
+    return rows["score"].mean()
+
+
+def _clustered(rng, n_groups=100, per_group=4):
+    """Scores with true mean 0 and a strong shared effect per behavior."""
+    effect = np.repeat(rng.normal(size=n_groups), per_group)
+    return pd.DataFrame(
+        {
+            "behavior_id": np.repeat(np.arange(n_groups), per_group),
+            "seed": 0,
+            "score": effect + 0.3 * rng.normal(size=n_groups * per_group),
+        }
+    )
+
+
+def test_cluster_bootstrap_ci_covers_the_true_value():
+    # Plan S0.4 asks for 93/100. The true coverage here is about 94% (measured with 3000
+    # simulations), so 100 simulations would often fail by chance. 1000 tell 94% from 93%.
+    rng = np.random.default_rng(0)
+    covered = 0
+    for i in range(1000):
+        lo, hi = percentile_ci(cluster_bootstrap(_clustered(rng), _mean_score, reps=250, seed=i))
+        covered += lo <= 0 <= hi
+    assert covered / 1000 >= 0.93, covered
+
+
+def test_cluster_bootstrap_is_wider_than_resampling_rows():
+    preds = _clustered(np.random.default_rng(1))
+    clustered = cluster_bootstrap(preds, _mean_score, reps=500)
+    by_row = cluster_bootstrap(preds.assign(row=range(len(preds))), _mean_score, "row", reps=500)
+    assert clustered.std() > 1.5 * by_row.std()
+
+
+def test_cluster_bootstrap_averages_seeds_inside_each_replicate():
+    one = _clustered(np.random.default_rng(2))
+    two = one.assign(seed=1, score=-one["score"])  # cancels seed 0 on the same behaviors
+    samples = cluster_bootstrap(pd.concat([one, two]), _mean_score, reps=50)
+    assert np.allclose(samples, 0)
+    assert seed_mean(pd.concat([one, two]), _mean_score) == pytest.approx(0)
+
+
+def test_paired_diff_uses_the_same_behaviors_on_both_sides():
+    a = _clustered(np.random.default_rng(3))
+    b = a.assign(score=a["score"] - 0.1).sample(frac=1, random_state=0)  # row order must not matter
+    diff, samples = paired_diff(a, b, _mean_score, reps=50)
+    assert diff == pytest.approx(0.1)
+    assert np.allclose(samples, 0.1)
+    with pytest.raises(ValueError):
+        paired_diff(a, b[b["behavior_id"] > 0], _mean_score, reps=2)
+
+
+def test_tost_uses_the_90_percent_interval():
+    samples = np.linspace(-1, 1, 10001)  # 90% interval is (-0.9, 0.9)
+    assert tost(samples, 0.91) and not tost(samples, 0.89)
+    assert not tost(samples + 0.5, 0.91)  # shifted out on one side
+
+
+def test_holm_known_values():
+    assert holm([0.01, 0.04, 0.03, 0.005]) == pytest.approx([0.03, 0.06, 0.06, 0.02])
+    assert holm([0.9, 0.8]) == [1.0, 1.0]
+
+
+def test_mcnemar_exact_known_values():
+    a = np.array([1] * 10 + [0] * 2 + [1] * 5)
+    b = np.array([0] * 10 + [1] * 2 + [1] * 5)
+    # two-sided binomial: 2 * (C(12,0) + C(12,1) + C(12,2)) / 2**12
+    assert mcnemar(a, b) == pytest.approx(2 * (1 + 12 + 66) / 4096)
+    assert mcnemar(a, a) == 1.0

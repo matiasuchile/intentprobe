@@ -19,6 +19,7 @@ dependencies = [
     "pandas>=2.2",
     "pyarrow>=15",
     "scikit-learn==1.9.1",
+    "scipy>=1.11",  # ranks and exact tests; scikit-learn already depends on it
     "datasets>=3.0",
     "matplotlib>=3.8",
     "pyyaml>=6.0",

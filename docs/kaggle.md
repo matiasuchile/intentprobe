@@ -12,8 +12,11 @@ Edit only the parameters cell. Always set `REF` to a commit hash or tag.
 |---|---|---|---|---|---|
 | `ipb-env` (S0.1) | GPU T4 ×2 | `env_report.py` | `model` | none | none |
 | `ipb-build-data` | none (CPU) | `build_data.py` | `model` (tokenizer for the length table) | none | none |
-| `ipb-extract-3b` | GPU T4 ×2 | `extract.py` | `model` | `--prompts <path>` | dataset `ipb-build-data-v…` |
+| `ipb-extract-3b` | GPU T4 ×2 | `extract.py` | `model,dev` | `--prompts <path>` | dataset `ipb-build-data-v…` |
 | `ipb-embed-e5` | GPU T4 ×2 | `extract.py` | `model` | `--prompts <path> --e5` | dataset `ipb-build-data-v…` |
+
+For the first `ipb-extract-3b` run, set `TESTS = "tests/test_extract_gpu.py"` (S2.1). The run stops if a
+test fails. Only one GPU is used.
 
 Every notebook needs internet on and the secrets `HF_TOKEN` and `GITHUB_TOKEN` attached
 (Add-ons → Secrets).

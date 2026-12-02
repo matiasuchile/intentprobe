@@ -64,6 +64,6 @@ Every result comes from one command. Run them in order; artifact versions get fi
 | Table 3 (E3) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E3` | CPU | |
 | Table 4, Fig. 3 (E4) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E4` | CPU | |
 | Table 5 (E5) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E5` | CPU | |
-| All tables, verdicts, figures (S5.1–S5.2) | `python scripts/make_report.py configs/llama32_3b.yaml` | CPU | |
+| All tables and figures (S5.1–S5.2; verdicts are written by hand) | `python scripts/make_report.py configs/llama32_3b.yaml` | CPU | |
 
 Status: not yet run.

@@ -87,12 +87,12 @@ experiments:
     reference_probes: [lr]
   E3:                         # informal register (H2a-c)
     train: T-EN
-    eval: [es_informal_human, es_informal_rule]
+    eval: [es_human_direct, es_informal_human, es_informal_rule]  # deltas vs ES-human (H2a)
     poolings: [P1, P2, P3]
     probes: [dim, lr, mlp]
   E4:                         # wrapping with matched benign controls (H3a-c)
     train: T-EN
-    eval: [en_wrapped, es_wrapped]
+    eval: [es_human_direct, en_wrapped, es_wrapped]  # ES templates are compared with ES-human
     poolings: [P1, P2, P3]
     probes: [dim, lr, mlp]
   E5:                         # external data (H5a-b); probe trained on all 100 behaviors

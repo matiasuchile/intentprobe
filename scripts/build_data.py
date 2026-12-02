@@ -25,9 +25,7 @@ def main() -> None:
     out_dir = Path(args.work_dir or cfg["work_dir"]) / "data"
 
     if args.sheets_only:
-        jbb = data.load_jbb(cfg)
-        es_mt = data.machine_translate(list(jbb["harmful_goal"]) + list(jbb["benign_goal"]), cfg)
-        data.write_annotation_sheets(jbb, es_mt, out_dir)
+        data.write_annotation_sheets(cfg, out_dir / "sheets")
         return
 
     prompts = data.build_prompt_table(cfg)

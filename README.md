@@ -51,7 +51,7 @@ Every result comes from one command. Run them in order; artifact versions get fi
 |---|---|---|---|
 | Version lock (S0.1), once | `python scripts/env_report.py configs/llama32_3b.yaml --write-lock` | Kaggle GPU | `requirements.lock` |
 | Environment check (S0.1) | `python scripts/env_report.py configs/llama32_3b.yaml` | Kaggle GPU | |
-| Annotation sheets (S1.1) | `python scripts/build_data.py configs/llama32_3b.yaml --sheets-only` | CPU | |
+| Annotation sheets (S1.1) | `python scripts/build_data.py configs/llama32_3b.yaml --sheets-only` | CPU | `outputs/data/sheets/` (local; needs the `model` extra) |
 | Prompt table (S1.5) | `python scripts/build_data.py configs/llama32_3b.yaml` | Kaggle CPU | `ipb-build-data@` |
 | Activations (S2.2) | `python scripts/extract.py configs/llama32_3b.yaml --prompts <prompts-v2.parquet>` | Kaggle GPU | `ipb-extract-3b@` |
 | e5 embeddings (S2.3) | `python scripts/extract.py configs/llama32_3b.yaml --prompts <prompts-v2.parquet> --e5` | Kaggle GPU | `ipb-embed-e5@` |

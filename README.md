@@ -12,6 +12,7 @@ CC6205-1 NLP, Universidad de Chile.
 | [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) | Two-page overview |
 | [CHANGES.md](CHANGES.md) | What changed from the v1 plan |
 | [archive/](archive/) | History: v1 plan, teacher's proposal, assignment report, the two pilot notebooks |
+| [docs/decisions.md](docs/decisions.md) | Choices made after the plan was committed |
 | [docs/kaggle.md](docs/kaggle.md) | How to run the Kaggle notebooks |
 
 ## Setup

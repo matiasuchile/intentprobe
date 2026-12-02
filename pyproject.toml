@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "intentprobe"
+version = "0.1.0"
+description = "Probing Llama hidden states for harmful intent under translation, register and jailbreak wrapping."
+readme = "README.md"
+requires-python = ">=3.11"  # the Kaggle image runs Python 3.13
+
+# Pinning policy:
+# - Exact pins for libraries that change our numbers (scikit-learn here, transformers in [model]).
+# - Lower bounds for libraries the Kaggle image already ships (numpy, pandas, pyarrow, torch, ...),
+#   so `pip install` doesn't replace them and break other image packages (e.g. cudf vs pyarrow).
+#   The exact versions actually used are recorded in every artifact's meta.json.
+dependencies = [
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "pyarrow>=15",
+    "scikit-learn==1.9.1",
+    "datasets>=3.0",
+    "matplotlib>=3.8",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# Needed only for GPU steps (extraction, embeddings, MT drafts). torch comes from the Kaggle image.
+model = [
+    "torch>=2.4",
+    "transformers==5.23.0",
+    "sentencepiece>=0.2",  # MarianMT tokenizer for the opus-mt drafts
+]
+dev = [
+    "pytest==9.1.1",
+    "ruff==0.17.4",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+# archive/ (pilot notebooks, v1 plan, report) is historical and stays unmodified.
+extend-exclude = ["archive"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

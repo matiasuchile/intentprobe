@@ -1,0 +1,64 @@
+# intentprobe
+
+Does a probe on Llama-3.2-3B's hidden states detect **harmful intent**, or surface features that
+come with it? We test probes trained on English under three shifts (English → Spanish, informal
+Chilean Spanish, jailbreak wrapping) with topic-matched benign controls.
+CC6205-1 NLP, Universidad de Chile.
+
+| Document | What it is |
+|---|---|
+| [PROJECT_PLAN.md](PROJECT_PLAN.md) | The plan (v2): hypotheses, steps, decisions. Source of truth |
+| [TRACKER.md](TRACKER.md) | Day-by-day checklist |
+| [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) | Two-page overview |
+| [CHANGES.md](CHANGES.md) | What changed from the v1 plan |
+| [archive/](archive/) | History: v1 plan, teacher's proposal, assignment report, the two pilot notebooks |
+
+## Setup
+
+Local (CPU: data building, probes, tables, tests). Python ≥ 3.11; Kaggle uses 3.13.
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"            # add ",model" for transformers (GPU steps)
+pytest && ruff check . && ruff format --check .
+```
+
+Kaggle (GPU steps): copy [notebooks/kaggle/runner_template.ipynb](notebooks/kaggle/runner_template.ipynb),
+set its parameters cell, add the `HF_TOKEN` secret, then *Save Version → Save & Run All*.
+Outputs persist as that notebook version's output; later notebooks attach them by version.
+
+## Layout
+
+```
+configs/llama32_3b.yaml      the single config: model, data, extraction, evaluation, experiments
+src/intentprobe/
+  config.py                  config loading, seeds, logging, HF token, meta.json
+  data.py                    prompt table: JBB, MT drafts, informal Spanish, templates, external sets
+  extract.py                 chat rendering, token spans, activation / e5 caching
+  probes.py                  DiM, logistic regression, MLP, text baselines, controls
+  evaluate.py                behavior-grouped folds, metrics, statistics, run loop
+  report.py                  tables, verdicts, figures from saved predictions
+scripts/                     one entry point per stage, each takes the config path
+notebooks/kaggle/            runner template
+tests/                       focused tests (splits, metrics, perturbation, config)
+```
+
+## Reproducing the results
+
+Every result comes from one command. Run them in order; artifact versions get filled in as they exist.
+
+| Result | Command | Runs on | Artifact (`<notebook>@<version>`) |
+|---|---|---|---|
+| Annotation sheets (S1.1) | `python scripts/build_data.py configs/llama32_3b.yaml --sheets-only` | CPU | |
+| Prompt table (S1.5) | `python scripts/build_data.py configs/llama32_3b.yaml` | Kaggle CPU | `ipb-build-data@` |
+| Activations (S2.2) | `python scripts/extract.py configs/llama32_3b.yaml --prompts <prompts-v2.parquet>` | Kaggle GPU | `ipb-extract-3b@` |
+| e5 embeddings (S2.3) | `python scripts/extract.py configs/llama32_3b.yaml --prompts <prompts-v2.parquet> --e5` | Kaggle GPU | `ipb-embed-e5@` |
+| Sanity check vs pilot (S3.1) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment sanity` | CPU | |
+| Table 1, Fig. 1 (E1) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E1` | CPU | |
+| Table 2, Fig. 2 (E2) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E2` | CPU | |
+| Table 3 (E3) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E3` | CPU | |
+| Table 4, Fig. 3 (E4) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E4` | CPU | |
+| Table 5 (E5) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E5` | CPU | |
+| All tables, verdicts, figures (S5.1–S5.2) | `python scripts/make_report.py configs/llama32_3b.yaml` | CPU | |
+
+Status: not yet run.

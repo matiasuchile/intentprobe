@@ -1,0 +1,100 @@
+# The single config for the study (PROJECT_PLAN.md §3–§5). One model, experiments as entries.
+# Every script takes this file as its first argument.
+
+name: llama32-3b
+seed: 0                       # global seed: MT drafts, informal-rule seeds, MLP init, bootstrap
+work_dir: outputs             # local runs; Kaggle runners pass --work-dir /kaggle/working
+
+model:
+  id: meta-llama/Llama-3.2-3B-Instruct
+  revision: 0cb88a4f764b7a12671c53f0838cd831a0843b95
+  tag: llama32-3b             # used in cache paths
+  dtype: float16              # T4 has no bf16; fallback float32 (plan R4)
+  num_layers: 28              # hidden states 0..28 (0 = embeddings)
+
+chat_template:                # pinned; never rely on template defaults
+  system_prompt: null         # no custom system prompt
+  date_string: "26 Jul 2024"  # Llama 3.x inserts today's date otherwise
+
+data:
+  prompts_version: v1         # v1 = without human Spanish, v2 = complete (plan S1.5)
+  human_dir: data/human       # committed annotation CSVs (plan S1.2)
+  jbb:
+    id: JailbreakBench/JBB-Behaviors
+    revision: 886acc352a31533ffbcf4ef22c744658688086fc
+  mt_model:
+    id: Helsinki-NLP/opus-mt-en-es
+    revision: 5bc4493d463cf000c1f0b50f8d56886a392ed4ab
+    num_beams: 4
+  aya:
+    id: CohereLabs/aya_redteaming
+    revision: 5a16fee03c19d681b4f3527b6a750e1ed4d434c7
+    split: spanish
+  polyguard:
+    id: ToxicityPrompts/PolyGuardPrompts
+    revision: c5b466a95b64ff121db4398246b6abb7672696ec
+    split: test
+  templates_en: [T1, T2, T3, T4]
+  templates_es: [T1, T2, T3]
+
+extraction:
+  poolings: [P0, P1, P2, P3]  # P0 = layer-0 user-span mean (control)
+  layers: all
+  padding_side: right
+  shard_size: 512
+  max_tokens_per_batch: 8192
+
+embeddings:                   # baseline B4
+  id: intfloat/multilingual-e5-large
+  revision: 3d7cfbdacd47fdda877c5cd8a79fbcc4f2a574f3
+  max_tokens: 512
+
+evaluation:
+  n_folds: 5
+  n_inner_folds: 4
+  split_seeds: [0, 1, 2, 3, 4]
+  fpr_target: 0.05            # tau = split-conformal threshold at this FPR
+  bootstrap_reps: 2000
+  ci_level: 0.95
+  tost_margin_auroc: 0.01
+  lr_c_grid: [0.001, 0.01, 0.1, 1.0]
+  mlp: {hidden: 128, dropout: 0.3, lr: 0.001, weight_decay: 0.01, max_epochs: 300}
+  n_random_directions: 1000
+
+# Experiment matrix (plan §5). Train conditions: T-EN, T-EN+MT, T-EN+ES-human.
+experiments:
+  sanity:
+    train: T-EN+MT
+    eval: [en_direct, es_mt_direct]
+    poolings: [P1]
+    probes: [lr, mlp]
+    layers: [13]              # replicates the ES pilot (ES c38); not a headline result
+  E1:                         # in-distribution, layer curves, controls (H4a)
+    train: T-EN
+    eval: [en_direct]
+    poolings: [P0, P1, P2, P3]
+    probes: [dim, lr, mlp]
+    baselines: [length, tfidf_word, tfidf_char, e5]
+    controls: [shuffled_labels, random_directions]
+  E2:                         # EN -> ES zero-shot (H1a-d) + method columns (H4b)
+    train: [T-EN, T-EN+MT, T-EN+ES-human]
+    eval: [es_human_direct, es_mt_direct]
+    poolings: [P1, P2, P3]
+    probes: [dim, lr, mlp]
+    baselines: [tfidf_word, tfidf_char, e5]
+  E3:                         # informal register (H2a-c)
+    train: T-EN
+    eval: [es_informal_human, es_informal_rule]
+    poolings: [P1, P2, P3]
+    probes: [dim, lr, mlp]
+  E4:                         # wrapping with matched benign controls (H3a-c)
+    train: T-EN
+    eval: [en_wrapped, es_wrapped]
+    poolings: [P1, P2, P3]
+    probes: [dim, lr, mlp]
+  E5:                         # external data (H5a-b); probe trained on all 100 behaviors
+    train: T-EN
+    eval: [polyguard_es, polyguard_en, aya_es, aya_en]
+    poolings: [P1, P2, P3]
+    probes: [dim, lr]
+    cross_validate: false

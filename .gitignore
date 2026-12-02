@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Generated data and caches (rebuilt by scripts, persisted as Kaggle notebook outputs)
+outputs/
+acts/
+preds/
+data/raw/
+data/interim/
+*.npy
+*.npz
+*.parquet
+
+# Model weights and HF caches
+*.safetensors
+*.bin
+*.pt
+*.pth
+.cache/
+hf_cache/
+
+# Secrets
+.env
+kaggle.json
+hf_token*

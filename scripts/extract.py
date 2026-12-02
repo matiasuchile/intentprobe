@@ -1,6 +1,8 @@
 """Cache hidden states (default) or e5 embeddings for every prompt (plan Stage 2).
 
-python scripts/extract.py configs/llama32_3b.yaml --prompts PATH [--work-dir DIR] [--e5]
+python scripts/extract.py configs/llama32_3b.yaml [--work-dir DIR] [--e5] [--prompts PATH]
+
+Without --prompts, the prompt table is built first and saved in <work-dir>/data.
 """
 
 import argparse
@@ -8,14 +10,14 @@ from pathlib import Path
 
 import pandas as pd
 
-from intentprobe import extract
+from intentprobe import data, extract
 from intentprobe.config import load_config, set_seed, setup_logging
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("config")
-    parser.add_argument("--prompts", required=True, help="prompts-<version>.parquet")
+    parser.add_argument("--prompts", help="read this prompts-<version>.parquet instead")
     parser.add_argument("--work-dir", help="output root (default: config work_dir)")
     parser.add_argument("--e5", action="store_true", help="e5 embeddings (baseline B4) instead")
     args = parser.parse_args()
@@ -24,8 +26,11 @@ def main() -> None:
     log = setup_logging()
     set_seed(cfg["seed"])
     work_dir = Path(args.work_dir or cfg["work_dir"])
-    prompts = pd.read_parquet(args.prompts)
-    log.info("%d prompts from %s", len(prompts), args.prompts)
+    if args.prompts:
+        prompts = pd.read_parquet(args.prompts)
+        log.info("%d prompts from %s", len(prompts), args.prompts)
+    else:
+        prompts = data.write_prompt_table(cfg, work_dir / "data")
 
     if args.e5:
         extract.embed_e5(cfg, prompts, work_dir)

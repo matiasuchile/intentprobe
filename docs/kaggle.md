@@ -11,9 +11,11 @@ Edit only the parameters cell. Always set `REF` to a commit hash or tag.
 | Notebook | Accelerator | `SCRIPT` | `EXTRAS` | `ARGS` | Input to attach |
 |---|---|---|---|---|---|
 | `ipb-env` (S0.1) | GPU T4 ×2 | `env_report.py` | `model` | none | none |
-| `ipb-build-data` | none (CPU) | `build_data.py` | `model` (tokenizer for the length table) | none | none |
-| `ipb-extract-3b` | GPU T4 ×2 | `extract.py` | `model,dev` | `--prompts <path>` | dataset `ipb-build-data-v…` |
-| `ipb-embed-e5` | GPU T4 ×2 | `extract.py` | `model` | `--prompts <path> --e5` | dataset `ipb-build-data-v…` |
+| `ipb-extract-3b` | GPU T4 ×2 | `extract.py` | `model,dev` | none | none |
+| `ipb-embed-e5` | GPU T4 ×2 | `extract.py` | `model` | `--e5` | none |
+
+Both build the prompt table themselves (about 10 seconds on CPU) and save it in their output, so no
+input has to be attached. The table only depends on the commit: the config pins every dataset.
 
 For the first `ipb-extract-3b` run, set `TESTS = "tests/test_extract_gpu.py"` (S2.1). The run stops if a
 test fails. Only one GPU is used.
@@ -31,11 +33,10 @@ dataset.
 2. Make a **private** dataset from that version's *Output* tab. If there is no such button, download
    the files and upload them (*Create → Dataset*). If Kaggle offers automatic updates, turn them off.
 3. Name it after the artifact and version, and never update it. A new version is a new dataset:
-   - `ipb-build-data-v1`, `ipb-build-data-v2`
    - `ipb-extract-3b-pass1`, `ipb-extract-3b-pass2`
    - `ipb-embed-e5-v2`
 4. Add the dataset name and the `created_utc` from its `meta.json` to the README table.
-5. In the next runner, attach the dataset and put the path in `ARGS`. Find the path with
+5. Where the next step needs it, attach the dataset. Find its path with
    `!find -L /kaggle/input -maxdepth 6`.
 6. After the run, check in its log or input panel that it read that dataset.
 

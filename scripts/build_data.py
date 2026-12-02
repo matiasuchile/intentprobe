@@ -7,8 +7,7 @@ import argparse
 from pathlib import Path
 
 from intentprobe import data
-from intentprobe.config import load_config, set_seed, setup_logging, write_meta
-from intentprobe.extract import load_tokenizer
+from intentprobe.config import load_config, set_seed, setup_logging
 
 
 def main() -> None:
@@ -21,7 +20,7 @@ def main() -> None:
     args = parser.parse_args()
 
     cfg = load_config(args.config)
-    log = setup_logging()
+    setup_logging()
     set_seed(cfg["seed"])
     out_dir = Path(args.work_dir or cfg["work_dir"]) / "data"
 
@@ -29,20 +28,7 @@ def main() -> None:
         data.write_annotation_sheets(cfg, out_dir / "sheets")
         return
 
-    prompts = data.build_prompt_table(cfg)
-    data.validate_prompt_table(prompts)
-    version = cfg["data"]["prompts_version"]
-    out_dir.mkdir(parents=True, exist_ok=True)
-    prompts.to_parquet(out_dir / f"prompts-{version}.parquet", index=False)
-    lengths = data.length_table(prompts, load_tokenizer(cfg), cfg["chat_template"])
-    lengths.to_csv(out_dir / f"confound_lengths-{version}.csv", index=False)
-    log.info("token spans are correct for all %d prompts", len(prompts))
-    log.info(
-        "median user tokens per class (ratio_diff = harmful / benign - 1):\n%s",
-        lengths.round(3).to_string(),
-    )
-    write_meta(out_dir, cfg, prompts_version=version, n_prompts=len(prompts))
-    log.info("wrote %d prompts to %s", len(prompts), out_dir)
+    data.write_prompt_table(cfg, out_dir)
 
 
 if __name__ == "__main__":

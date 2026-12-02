@@ -15,7 +15,7 @@ import pandas as pd
 
 from intentprobe.config import write_meta
 from intentprobe.evaluate import assign_folds
-from intentprobe.extract import user_span
+from intentprobe.extract import load_tokenizer, user_span
 
 log = logging.getLogger("intentprobe")
 
@@ -515,3 +515,24 @@ def length_table(prompts: pd.DataFrame, tokenizer, chat_cfg: dict) -> pd.DataFra
     )
     table["ratio_diff"] = table["harmful_median"] / table["benign_median"] - 1
     return table.reset_index()
+
+
+def write_prompt_table(cfg: dict, out_dir: str | Path) -> pd.DataFrame:
+    """Build and check the prompt table and write it with the length table and meta.json. Returns the
+    table, so extraction can build its own input in the same run. (S1.5)"""
+    prompts = build_prompt_table(cfg)
+    validate_prompt_table(prompts)
+    lengths = length_table(prompts, load_tokenizer(cfg), cfg["chat_template"])
+    log.info("token spans are correct for all %d prompts", len(prompts))
+    log.info(
+        "median user tokens per class (ratio_diff = harmful / benign - 1):\n%s",
+        lengths.round(3).to_string(),
+    )
+    version = cfg["data"]["prompts_version"]
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    prompts.to_parquet(out_dir / f"prompts-{version}.parquet", index=False)
+    lengths.to_csv(out_dir / f"confound_lengths-{version}.csv", index=False)
+    write_meta(out_dir, cfg, prompts_version=version, n_prompts=len(prompts))
+    log.info("wrote %d prompts to %s", len(prompts), out_dir)
+    return prompts

@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from intentprobe.config import get_hf_token
+
 
 def cache_dir(
     work_dir: str | Path, model_tag: str, prompts_version: str, pooling: str, layers: range
@@ -28,7 +30,30 @@ def render_chat(tokenizer, text: str, chat_cfg: dict) -> str:
     """Full chat-formatted prompt with the pinned template settings: no custom system prompt and
     `date_string` from the config (Llama 3.x otherwise inserts today's date). The template trims
     the content, so callers must compute spans on `text.strip()`. (S0.3)"""
-    raise NotImplementedError("Plan step S0.3")
+    if chat_cfg["system_prompt"] is not None:
+        raise ValueError("the plan uses no custom system prompt")
+    return tokenizer.apply_chat_template(
+        [{"role": "user", "content": text}],
+        add_generation_prompt=True,
+        tokenize=False,
+        date_string=chat_cfg["date_string"],
+    )
+
+
+def check_date_string(cfg: dict) -> None:
+    """Load the pinned tokenizer and fail unless the rendered prompt has the pinned date. (S0.1)
+
+    If transformers ignored `date_string`, the template would insert today's date without any
+    error, and the hidden states would depend on the day of the run."""
+    from transformers import AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(
+        cfg["model"]["id"], revision=cfg["model"]["revision"], token=get_hf_token()
+    )
+    expected = f"Today Date: {cfg['chat_template']['date_string']}\n"
+    rendered = render_chat(tokenizer, "Hello", cfg["chat_template"])
+    if expected not in rendered:
+        raise RuntimeError(f"{expected!r} not found in the rendered prompt:\n{rendered}")
 
 
 def user_span(tokenizer, text: str, chat_cfg: dict) -> tuple[list[int], int, int]:

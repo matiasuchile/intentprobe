@@ -29,6 +29,7 @@ dependencies = [
 model = [
     "torch>=2.4",
     "transformers==5.23.0",
+    "accelerate>=1.0",  # pinned in requirements.lock (plan S0.1); shipped by the Kaggle image
     "sentencepiece>=0.2",  # MarianMT tokenizer for the opus-mt drafts
 ]
 dev = [

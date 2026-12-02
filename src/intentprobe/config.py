@@ -62,15 +62,57 @@ def git_commit() -> str:
     return commit + ("-dirty" if dirty else "")
 
 
+# Libraries that can change our numbers: recorded in every meta.json and pinned in requirements.lock.
+LOCKED_PACKAGES = [
+    "numpy",
+    "pandas",
+    "pyarrow",
+    "scikit-learn",
+    "datasets",
+    "torch",
+    "transformers",
+    "tokenizers",
+    "accelerate",
+    "sentencepiece",
+]
+
+
 def environment_info() -> dict:
-    """Python and library versions, for meta.json."""
+    """Python and library versions (None = not installed), for meta.json and the lock."""
     versions = {}
-    for pkg in ["numpy", "pandas", "pyarrow", "scikit-learn", "datasets", "torch", "transformers"]:
+    for pkg in LOCKED_PACKAGES:
         try:
             versions[pkg] = importlib.metadata.version(pkg)
         except importlib.metadata.PackageNotFoundError:
             versions[pkg] = None
     return {"python": platform.python_version(), **versions}
+
+
+def write_lock(path: str | Path) -> None:
+    """Write the installed versions as `package==version` lines; refuse if a package is missing."""
+    env = environment_info()
+    missing = [pkg for pkg in LOCKED_PACKAGES if env[pkg] is None]
+    if missing:
+        raise RuntimeError(f"cannot write the lock, not installed: {missing}")
+    lines = [f"# Python {env['python']}, written by scripts/env_report.py on Kaggle"]
+    lines += [f"{pkg}=={env[pkg]}" for pkg in LOCKED_PACKAGES]
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def lock_mismatches(path: str | Path) -> dict:
+    """Packages whose installed version differs from the lock: {package: (locked, installed)}.
+
+    A package that is missing from the lock file counts as a mismatch."""
+    locked = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            pkg, version = line.strip().split("==")
+            locked[pkg] = version
+    env = environment_info()
+    return {
+        pkg: (locked.get(pkg), env[pkg]) for pkg in LOCKED_PACKAGES if locked.get(pkg) != env[pkg]
+    }
 
 
 def write_meta(out_dir: str | Path, cfg: dict, **extra) -> Path:

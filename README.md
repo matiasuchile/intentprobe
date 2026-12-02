@@ -12,6 +12,7 @@ CC6205-1 NLP, Universidad de Chile.
 | [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) | Two-page overview |
 | [CHANGES.md](CHANGES.md) | What changed from the v1 plan |
 | [archive/](archive/) | History: v1 plan, teacher's proposal, assignment report, the two pilot notebooks |
+| [docs/kaggle.md](docs/kaggle.md) | How to run the Kaggle notebooks |
 
 ## Setup
 
@@ -25,7 +26,7 @@ pytest && ruff check . && ruff format --check .
 
 Kaggle (GPU steps): copy [notebooks/kaggle/runner_template.ipynb](notebooks/kaggle/runner_template.ipynb),
 set its parameters cell, add the `HF_TOKEN` secret, then *Save Version → Save & Run All*.
-Outputs persist as that notebook version's output; later notebooks attach them by version.
+Outputs we keep become private datasets, which later notebooks attach (see [docs/kaggle.md](docs/kaggle.md)).
 
 ## Layout
 
@@ -47,14 +48,14 @@ tests/                       focused tests (splits, metrics, perturbation, confi
 
 Every result comes from one command. Run them in order; artifact versions get filled in as they exist.
 
-| Result | Command | Runs on | Artifact (`<notebook>@<version>`) |
+| Result | Command | Runs on | Artifact (private Kaggle dataset, `created_utc`) |
 |---|---|---|---|
 | Version lock (S0.1), once | `python scripts/env_report.py configs/llama32_3b.yaml --write-lock` | Kaggle GPU | `requirements.lock` |
 | Environment check (S0.1) | `python scripts/env_report.py configs/llama32_3b.yaml` | Kaggle GPU | |
 | Annotation sheets (S1.1) | `python scripts/build_data.py configs/llama32_3b.yaml --sheets-only` | CPU | `outputs/data/sheets/` (local; needs the `model` extra) |
-| Prompt table (S1.5) | `python scripts/build_data.py configs/llama32_3b.yaml` | Kaggle CPU | `ipb-build-data@` |
-| Activations (S2.2) | `python scripts/extract.py configs/llama32_3b.yaml --prompts <prompts-v2.parquet>` | Kaggle GPU | `ipb-extract-3b@` |
-| e5 embeddings (S2.3) | `python scripts/extract.py configs/llama32_3b.yaml --prompts <prompts-v2.parquet> --e5` | Kaggle GPU | `ipb-embed-e5@` |
+| Prompt table (S1.5) | `python scripts/build_data.py configs/llama32_3b.yaml` | Kaggle CPU | `ipb-build-data-v…` |
+| Activations (S2.2) | `python scripts/extract.py configs/llama32_3b.yaml --prompts <prompts-v2.parquet>` | Kaggle GPU | `ipb-extract-3b-pass…` |
+| e5 embeddings (S2.3) | `python scripts/extract.py configs/llama32_3b.yaml --prompts <prompts-v2.parquet> --e5` | Kaggle GPU | `ipb-embed-e5-v…` |
 | Sanity check vs pilot (S3.1) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment sanity` | CPU | |
 | Table 1, Fig. 1 (E1) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E1` | CPU | |
 | Table 2, Fig. 2 (E2) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E2` | CPU | |

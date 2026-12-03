@@ -14,7 +14,7 @@ def test_config_pins_what_the_plan_requires():
     assert cfg["chat_template"]["date_string"] == "26 Jul 2024"
     assert cfg["chat_template"]["system_prompt"] is None
     assert len(cfg["model"]["revision"]) == 40  # full commit hash, not a branch
-    assert cfg["model"]["dtype"] == "float32"  # see docs/decisions.md
+    assert cfg["model"]["dtype"] == "float16"
     assert set(cfg["experiments"]) == {"sanity", "E1", "E2", "E3", "E4", "E5"}
 
 

@@ -9,7 +9,7 @@ model:
   id: meta-llama/Llama-3.2-3B-Instruct
   revision: 0cb88a4f764b7a12671c53f0838cd831a0843b95
   tag: llama32-3b             # used in cache paths
-  dtype: float32              # fp16 failed the batch check (docs/decisions.md); shards stay fp16
+  dtype: float16              # T4 has no bf16; fallback float32 (plan R4)
   num_layers: 28              # hidden states 0..28 (0 = embeddings)
 
 chat_template:                # pinned; never rely on template defaults

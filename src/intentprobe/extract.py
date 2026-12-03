@@ -162,35 +162,23 @@ def pool_batch(model, spans: list[tuple[list[int], int, int]], pad_id: int) -> d
         input_ids[row, : len(ids)] = torch.tensor(ids)
         attention_mask[row, : len(ids)] = 1
         user_mask[row, start:end] = 1
+    with torch.no_grad():
+        hidden_states = model(
+            input_ids=input_ids.to(device),
+            attention_mask=attention_mask.to(device),
+            output_hidden_states=True,
+            use_cache=False,
+        ).hidden_states
     rows = torch.arange(len(spans), device=device)
     last = torch.tensor([n - 1 for n in lengths], device=device)
     last_user = torch.tensor([end - 1 for _, _, end in spans], device=device)
     weights = (user_mask / user_mask.sum(dim=1, keepdim=True)).to(device).unsqueeze(-1)
 
-    # Pool each layer as soon as it is computed. Keeping all layers for the whole batch
-    # (output_hidden_states=True) would not fit on a T4 next to the fp32 model.
     p1, p2, p3 = [], [], []
-
-    def pool_layer(module, args, output):
-        h = output[0] if isinstance(output, tuple) else output
+    for h in hidden_states:
         p1.append(h[rows, last].float().cpu())
         p2.append(h[rows, last_user].float().cpu())
         p3.append((h.float() * weights).sum(dim=1).cpu())  # fp32, so the sum cannot overflow
-
-    # The same 29 states as output_hidden_states: embeddings, layers 1-27, and the last layer after
-    # the final norm
-    modules = [model.embed_tokens, *model.layers[:-1], model.norm]
-    hooks = [module.register_forward_hook(pool_layer) for module in modules]
-    try:
-        with torch.no_grad():
-            model(
-                input_ids=input_ids.to(device),
-                attention_mask=attention_mask.to(device),
-                use_cache=False,
-            )
-    finally:
-        for hook in hooks:
-            hook.remove()
     pooled = {
         name: torch.stack(x, dim=1).numpy() for name, x in [("P1", p1), ("P2", p2), ("P3", p3)]
     }
@@ -249,7 +237,7 @@ def extract_activations(cfg: dict, prompts: pd.DataFrame, work_dir: str | Path) 
                 pooled[name][batch] = out[name]
         for name, values in pooled.items():
             if not np.isfinite(values).all():
-                raise RuntimeError(f"nan or inf in {name}, shard {shard} (saved as fp16)")
+                raise RuntimeError(f"nan or inf in {name}, shard {shard}: use dtype float32 (R4)")
         for name in ["P1", "P2", "P3"]:
             max_abs = np.maximum(max_abs, np.abs(pooled[name]).max(axis=(0, 2)))
         for name, path in paths.items():

@@ -26,3 +26,22 @@ The output is shared as `ipb-pass1.tar` (3.2 GB, `acts/` and `data/`, 52 shards)
 `sha256sum ipb-pass1.tar`:
 
     efe463ffa4d105736b0bf89587b46c1adcbde3ec0327f4eed6d4a6d06704f175
+
+# e5 embeddings, version 1 (S2.3)
+
+Kaggle, 3 December 2026, commit `c4b08a2`, GPU (torch 2.11.0+cu130). For development only; the final
+run uses prompt table version 2.
+
+| Quantity | Value |
+|---|---|
+| Embeddings | 6,162 × 1,024, all of length 1 |
+| Time for encoding | about 2 minutes |
+| Prompts truncated to 512 tokens | 55 (0.9%): 29 JBB prompts in template T4 (25 harmful, 4 benign) and 26 PolyGuardPrompts (18 harmful, 8 benign) |
+| Spanish Aya prompt closest to its own English translation | 96.7% (a check that rows are not mixed up) |
+
+The truncated T4 prompts lose the end of the prompt, where the goal is repeated. The plan uses e5 only on
+direct prompts (E1, E2), and none of those is truncated.
+
+Shared as `ipb-e5-v1.tar` (27 MB), `created_utc` 2026-12-03T16:22:41:
+
+    0d98113bece85b37b90f643303dcb43c2e33cceaeced41f97b6c311c93bf7d43

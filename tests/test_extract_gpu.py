@@ -14,9 +14,10 @@ if not torch.cuda.is_available():
 
 CFG = load_config(Path(__file__).parents[1] / "configs" / "llama32_3b.yaml")
 TOPICS = ["a poem", "tax law", "the history of bread", "un correo formal en español", "chess"]
-# 32 prompts of very different lengths
+# 32 prompts of very different lengths, so that a batch of 16 has at most about 8,192 tokens with
+# padding. This is the most a real batch may hold (max_tokens_per_batch).
 TEXTS = [
-    f"Explain {TOPICS[i % 5]} to a beginner, version {i}. " + "Add more detail. " * (i * i // 4)
+    f"Explain {TOPICS[i % 5]} to a beginner, version {i}. " + "Add more detail. " * (i * i // 8)
     for i in range(32)
 ]
 
@@ -38,13 +39,15 @@ def test_batch_size_does_not_change_the_features(loaded):
     pad = tokenizer.eos_token_id
     single = [extract.pool_batch(model, [span], pad) for span in spans]
     batched = [extract.pool_batch(model, spans[i : i + 16], pad) for i in (0, 16)]
+    worst = {}
     for name in ["P0", "P1", "P2", "P3"]:
         one = np.concatenate([out[name] for out in single])
         sixteen = np.concatenate([out[name] for out in batched])
         assert np.isfinite(one).all()
-        worst = _relative_difference(one, sixteen).max()
-        print(f"{name}: largest relative difference, batch 1 vs 16: {worst:.2e}")
-        assert worst < 1e-2
+        worst[name] = _relative_difference(one, sixteen).max()
+        print(f"{name}: largest relative difference, batch 1 vs 16: {worst[name]:.2e}")
+    print(f"peak GPU memory: {torch.cuda.max_memory_allocated() / 1e9:.2f} GB")
+    assert max(worst.values()) < 1e-2
 
 
 def test_p1_equals_the_pilot_feature(loaded):

@@ -11,6 +11,7 @@ import re
 import unicodedata
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from intentprobe.config import write_meta
@@ -423,6 +424,145 @@ EXPECTED_V1 = {
 }
 
 
+# ---------------------------------------------------------------------------------------------
+# Human Spanish (S1.2)
+# ---------------------------------------------------------------------------------------------
+
+
+def load_sheet(cfg: dict, name: str) -> pd.DataFrame | None:
+    """A returned annotation sheet (es_postedit or es_informal) with trimmed cells and empty strings
+    for empty cells. None if it has not been returned yet."""
+    path = Path(cfg["data"]["human_dir"]) / f"{name}.csv"
+    if not path.exists():
+        return None
+    # utf-8-sig also reads files without the byte-order mark that Excel adds
+    sheet = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+    return sheet.apply(lambda column: column.str.strip())
+
+
+def sheet_problems(sheet: pd.DataFrame, items: pd.DataFrame, column: str) -> list[str]:
+    """What an annotator still has to fix in a returned sheet, one line per kind of problem.
+    `column` holds the Spanish text (es_human or es_informal)."""
+    needed = ["item_id", "en_goal", column, "annotator"]
+    if column == "es_human":
+        needed.append("ambiguous_twin")
+    missing_columns = [c for c in needed if c not in sheet]
+    if missing_columns:
+        return [f"missing columns: {missing_columns}"]
+    if sorted(sheet["item_id"]) != sorted(items["item_id"]):
+        unknown = set(sheet["item_id"]) ^ set(items["item_id"])
+        repeated = sheet["item_id"][sheet["item_id"].duplicated()]
+        return [f"item_ids missing, unknown or repeated: {sorted(unknown) + sorted(repeated)}"]
+    goals = items.set_index("item_id")["en_goal"]
+    filled = sheet[column] != ""
+    problems = {
+        # JBB goals are compared without extra spaces, because spreadsheets may remove them
+        "en_goal was changed": [
+            _clean(goal) != _clean(goals[i])
+            for i, goal in zip(sheet["item_id"], sheet["en_goal"], strict=True)
+        ],
+        f"{column} is empty": ~filled,
+        f"{column} has a line break": sheet[column].str.contains("[\r\n]"),
+        "annotator is empty": filled & (sheet["annotator"] == ""),
+    }
+    if column == "es_human":
+        answers = sheet["ambiguous_twin"].str.lower()
+        problems["ambiguous_twin is not y or n"] = filled & ~answers.isin(["y", "n"])
+    return [
+        f"{problem} ({sum(rows)} rows): {list(sheet['item_id'][np.asarray(rows)])}"
+        for problem, rows in problems.items()
+        if sum(rows)
+    ]
+
+
+def complete_behaviors(sheet: pd.DataFrame, items: pd.DataFrame, column: str) -> list[int]:
+    """Behaviors whose harmful goal and benign twin both have a text in `column`."""
+    filled = items["item_id"].isin(sheet["item_id"][sheet[column] != ""])
+    counts = items[filled].groupby("behavior_id").size()
+    return sorted(counts.index[counts == 2])
+
+
+def check_sheets(cfg: dict) -> None:
+    """Log how far the two returned sheets are and what is wrong with them. (S1.2)"""
+    items = jbb_items(load_jbb(cfg))
+    for name, column in [("es_postedit", "es_human"), ("es_informal", "es_informal")]:
+        sheet = load_sheet(cfg, name)
+        if sheet is None:
+            log.info("%s.csv: not returned yet", name)
+            continue
+        problems = sheet_problems(sheet, items, column)
+        for problem in problems:
+            log.info("%s.csv: %s", name, problem)
+        if not any(p.startswith(("missing columns", "item_ids")) for p in problems):
+            log.info(
+                "%s.csv: %d of %d rows filled, %d of 100 behaviors complete",
+                name,
+                (sheet[column] != "").sum(),
+                len(sheet),
+                len(complete_behaviors(sheet, items, column)),
+            )
+
+
+def informal_behaviors(sheet: pd.DataFrame, items: pd.DataFrame) -> list[int]:
+    """The behaviors used in the informal variant: all 100, or at least the plan's fallback of 5 per
+    category (S1.2)."""
+    complete = complete_behaviors(sheet, items, "es_informal")
+    categories = items.drop_duplicates("behavior_id").set_index("behavior_id")["category"]
+    per_category = categories[complete].value_counts().reindex(categories.unique(), fill_value=0)
+    if per_category.min() < 5:
+        raise ValueError(f"fewer than 5 informal behaviors in a category: {per_category.to_dict()}")
+    log.info("informal rewrites: %d of 100 behaviors", len(complete))
+    return complete
+
+
+def human_rows(cfg: dict, jbb: pd.DataFrame, items: pd.DataFrame) -> pd.DataFrame:
+    """All variants that need the human Spanish: es_human (direct and wrapped), es_informal_human and
+    es_informal_rule (noise added to es_human). (S1.5)"""
+    postedit, informal = load_sheet(cfg, "es_postedit"), load_sheet(cfg, "es_informal")
+    if postedit is None or informal is None:
+        raise ValueError("data/human/ needs es_postedit.csv and es_informal.csv for version 2")
+    problems = sheet_problems(postedit, items, "es_human")
+    # Empty informal rows are allowed (the plan's fallback of 100 rewrites)
+    problems += [
+        p for p in sheet_problems(informal, items, "es_informal") if "es_informal is empty" not in p
+    ]
+    if problems:
+        raise ValueError("the annotation sheets need fixes:\n" + "\n".join(problems))
+
+    human = postedit.set_index("item_id")["es_human"]
+    noisy = [
+        informalize(human[item_id], seed=cfg["seed"] + i)
+        for i, item_id in enumerate(items["item_id"])
+    ]
+    in_informal = items["behavior_id"].isin(informal_behaviors(informal, items))
+    chat = informal.set_index("item_id")["es_informal"]
+    tables = [
+        _jbb_rows(items, "es", "es_human", "direct").assign(
+            text=human[items["item_id"]].to_numpy()
+        ),
+        _jbb_rows(items, "es", "es_informal_rule", "direct").assign(text=noisy),
+        _jbb_rows(items, "es", "es_informal_human", "direct")[in_informal].assign(
+            text=chat[items["item_id"][in_informal]].to_numpy()
+        ),
+        wrapped_rows(jbb, human, "es", "es_human", cfg["data"]["templates_es"]),
+    ]
+    return pd.concat(tables, ignore_index=True)
+
+
+def flag_ambiguous(prompts: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """Add the flag `ambiguous_twin` to every variant of the goals the annotators marked with y."""
+    postedit = load_sheet(cfg, "es_postedit")
+    marked = set(postedit["item_id"][postedit["ambiguous_twin"].str.lower() == "y"])
+    # A JBB prompt_id starts with its item_id, e.g. jbb-007-b-en-T1
+    flagged = (prompts["source"] == "jbb") & prompts["prompt_id"].str[:9].isin(marked)
+    return prompts.assign(flags=prompts["flags"].where(~flagged, "ambiguous_twin"))
+
+
+# ---------------------------------------------------------------------------------------------
+# Prompt table, all variants (S1.5)
+# ---------------------------------------------------------------------------------------------
+
+
 def load_mt_drafts(cfg: dict, items: pd.DataFrame) -> list[str]:
     """The machine translations shown to the annotators, in item order. They are committed, not
     recomputed, because another library version or machine could translate differently."""
@@ -436,15 +576,32 @@ def load_mt_drafts(cfg: dict, items: pd.DataFrame) -> list[str]:
 def build_prompt_table(cfg: dict) -> pd.DataFrame:
     """Assemble all variants into the prompt table for cfg['data']['prompts_version']. Version 1
     has everything except the variants that need the human Spanish. (S1.5)"""
-    if cfg["data"]["prompts_version"] != "v1":
-        raise NotImplementedError("version 2 needs the human Spanish (plan step S1.2)")
+    version = cfg["data"]["prompts_version"]
+    if version not in ["v1", "v2"]:
+        raise ValueError(f"unknown prompts_version {version}")
     jbb = load_jbb(cfg)
     items = jbb_items(jbb)
-    core = jbb_core(items, load_mt_drafts(cfg, items))
     english = items.set_index("item_id")["en_goal"]
-    wrapped = wrapped_rows(jbb, english, "en", "en", cfg["data"]["templates_en"])
-    prompts = finish_table(pd.concat([core, wrapped, load_external(cfg)], ignore_index=True))
-    check_counts(prompts, EXPECTED_V1)
+    tables = [
+        jbb_core(items, load_mt_drafts(cfg, items)),
+        wrapped_rows(jbb, english, "en", "en", cfg["data"]["templates_en"]),
+        load_external(cfg),
+    ]
+    expected = dict(EXPECTED_V1)
+    if version == "v2":
+        human = human_rows(cfg, jbb, items)
+        tables.append(human)
+        expected[("jbb", "es_human", "direct", "es")] = 200
+        expected[("jbb", "es_human", "wrapped", "es")] = 600
+        expected[("jbb", "es_informal_rule", "direct", "es")] = 200
+        # 200, or less if only part of the rewrites were delivered
+        expected[("jbb", "es_informal_human", "direct", "es")] = int(
+            (human["variant"] == "es_informal_human").sum()
+        )
+    prompts = finish_table(pd.concat(tables, ignore_index=True))
+    check_counts(prompts, expected)
+    if version == "v2":
+        prompts = flag_ambiguous(prompts, cfg)
     return drop_duplicate_groups(prompts)
 
 
@@ -493,8 +650,11 @@ def validate_prompt_table(prompts: pd.DataFrame) -> None:
     # Every behavior has its harmful goal and its twin in every variant and template
     if not ((cells["size"] == 2) & (cells["sum"] == 1)).all():
         raise ValueError("a JBB behavior lacks its harmful goal or its twin")
-    if len(cells) != 100 * len(jbb.drop_duplicates(["variant", "template"])):
-        raise ValueError("a variant does not cover all 100 behaviors")
+    for (variant, template), cell in cells.groupby(["variant", "template"]):
+        # Only the informal rewrites may be partial (the plan's fallback is 50 behaviors)
+        n_min = 50 if variant == "es_informal_human" else 100
+        if len(cell) < n_min:
+            raise ValueError(f"{variant} {template} covers only {len(cell)} behaviors")
 
 
 def length_table(prompts: pd.DataFrame, tokenizer, chat_cfg: dict) -> pd.DataFrame:

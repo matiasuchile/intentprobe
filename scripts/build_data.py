@@ -1,6 +1,6 @@
 """Build the prompt table (plan Stage 1).
 
-python scripts/build_data.py configs/llama32_3b.yaml [--work-dir DIR] [--sheets-only]
+python scripts/build_data.py configs/llama32_3b.yaml [--work-dir DIR] [--sheets-only | --check-sheets]
 """
 
 import argparse
@@ -17,6 +17,9 @@ def main() -> None:
     parser.add_argument(
         "--sheets-only", action="store_true", help="only write the annotation sheets (S1.1)"
     )
+    parser.add_argument(
+        "--check-sheets", action="store_true", help="only check the returned sheets (S1.2)"
+    )
     args = parser.parse_args()
 
     cfg = load_config(args.config)
@@ -26,6 +29,10 @@ def main() -> None:
 
     if args.sheets_only:
         data.write_annotation_sheets(cfg, out_dir / "sheets")
+        return
+
+    if args.check_sheets:
+        data.check_sheets(cfg)
         return
 
     data.write_prompt_table(cfg, out_dir)

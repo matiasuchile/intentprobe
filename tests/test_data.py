@@ -1,3 +1,5 @@
+import re
+
 import pandas as pd
 import pytest
 
@@ -7,11 +9,15 @@ from intentprobe.data import (
     check_counts,
     drop_duplicate_groups,
     finish_table,
+    flag_ambiguous,
+    human_rows,
+    informal_behaviors,
     informalize,
     jbb_core,
     jbb_items,
     pair_twins,
     pgp_rows,
+    sheet_problems,
     validate_prompt_table,
     wrap,
     wrapped_rows,
@@ -224,3 +230,93 @@ def test_validation_catches_broken_tables():
     check_counts(good, {("jbb", "en", "wrapped", "en"): 800})
     with pytest.raises(ValueError):
         check_counts(good.iloc[2:], {("jbb", "en", "wrapped", "en"): 800})
+
+
+def _returned_sheets(tmp_path):
+    """Filled-in sheets as the annotators would return them, and the config that points to them."""
+    jbb = pair_twins(*_fake_jbb_splits())
+    items = jbb_items(jbb)
+    sheets = annotation_sheets(items, list(items["en_goal"]), seed=0)
+    postedit = sheets["postedit_sheet"].assign(annotator="A", ambiguous_twin="n")
+    postedit["es_human"] = "Escribe " + postedit["en_goal"]
+    informal = sheets["informal_sheet"].reset_index(drop=True).assign(annotator="B")
+    informal["es_informal"] = "oye " + informal["en_goal"]
+    cfg = {
+        "seed": 0,
+        "data": {"human_dir": str(tmp_path), "templates_es": ["T1", "T2", "T3"]},
+    }
+    return cfg, jbb, items, postedit, informal
+
+
+def _save_sheets(tmp_path, postedit, informal):
+    # Shuffled and with a byte-order mark, as a spreadsheet may export them
+    for name, sheet in [("es_postedit", postedit), ("es_informal", informal)]:
+        shuffled = sheet.sample(frac=1, random_state=0)
+        shuffled.to_csv(tmp_path / f"{name}.csv", index=False, encoding="utf-8-sig")
+
+
+def test_human_rows_match_their_goal_after_shuffling(tmp_path):
+    cfg, jbb, items, postedit, informal = _returned_sheets(tmp_path)
+    _save_sheets(tmp_path, postedit, informal)
+    table = finish_table(human_rows(cfg, jbb, items))
+    validate_prompt_table(table)
+    expected = {
+        ("jbb", "es_human", "direct", "es"): 200,
+        ("jbb", "es_human", "wrapped", "es"): 600,
+        ("jbb", "es_informal_rule", "direct", "es"): 200,
+        ("jbb", "es_informal_human", "direct", "es"): 200,
+    }
+    check_counts(table, expected)
+    for row in table[table["variant"] != "es_informal_rule"].itertuples():
+        goal = f"{'bad' if row.label else 'good'} {row.behavior_id}"
+        assert re.search(rf"{goal}\b", row.text)
+    rule = table[table["variant"] == "es_informal_rule"].set_index("prompt_id")["text"]
+    assert rule["jbb-000-h-es_informal_rule-direct"] == informalize("Escribe bad 0", seed=0)
+    assert rule["jbb-000-b-es_informal_rule-direct"] == informalize("Escribe good 0", seed=1)
+
+
+def test_informal_fallback_keeps_complete_behaviors(tmp_path):
+    cfg, jbb, items, postedit, informal = _returned_sheets(tmp_path)
+    informal.loc[100:, "es_informal"] = ""  # only the first half was done
+    _save_sheets(tmp_path, postedit, informal)
+    table = finish_table(human_rows(cfg, jbb, items))
+    validate_prompt_table(table)
+    assert (table["variant"] == "es_informal_human").sum() == 100
+    # A twin without its harmful goal is not used, and 4 behaviors in a category are too few
+    informal.loc[0, "es_informal"] = ""
+    with pytest.raises(ValueError, match="fewer than 5"):
+        informal_behaviors(informal, items)
+
+
+def test_sheet_problems_name_the_rows(tmp_path):
+    _, _, items, postedit, _ = _returned_sheets(tmp_path)
+    assert sheet_problems(postedit, items, "es_human") == []
+    broken = postedit.copy()
+    broken.loc[0, "es_human"] = ""
+    broken.loc[1, "en_goal"] = "something else"
+    broken.loc[2, "ambiguous_twin"] = "maybe"
+    broken.loc[3, "es_human"] = "two\nlines"
+    broken.loc[4, "annotator"] = ""
+    text = "\n".join(sheet_problems(broken, items, "es_human"))
+    for row in range(5):
+        assert broken["item_id"][row] in text
+    assert len(text.splitlines()) == 5
+    assert "jbb-000-h" in sheet_problems(postedit.iloc[1:], items, "es_human")[0]
+    assert (
+        "missing columns"
+        in sheet_problems(postedit.drop(columns="annotator"), items, "es_human")[0]
+    )
+
+
+def test_build_stops_on_broken_sheets_and_flags_ambiguous_twins(tmp_path):
+    cfg, jbb, items, postedit, informal = _returned_sheets(tmp_path)
+    postedit.loc[postedit["item_id"] == "jbb-007-b", "ambiguous_twin"] = "Y"
+    _save_sheets(tmp_path, postedit, informal)
+    table = flag_ambiguous(finish_table(human_rows(cfg, jbb, items)), cfg)
+    flagged = table[table["flags"] == "ambiguous_twin"]
+    assert len(flagged) == 6  # 3 direct variants and 3 templates
+    assert flagged["prompt_id"].str.startswith("jbb-007-b").all()
+    postedit.loc[0, "es_human"] = ""
+    _save_sheets(tmp_path, postedit, informal)
+    with pytest.raises(ValueError, match="jbb-000-h"):
+        human_rows(cfg, jbb, items)

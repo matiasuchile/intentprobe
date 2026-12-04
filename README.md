@@ -28,7 +28,7 @@ pytest && ruff check . && ruff format --check .
 
 Kaggle (GPU steps): copy [notebooks/kaggle/runner_template.ipynb](notebooks/kaggle/runner_template.ipynb),
 set its parameters cell, add the `HF_TOKEN` secret, then *Save Version → Save & Run All*.
-Outputs we keep become private datasets, which later notebooks attach (see [docs/kaggle.md](docs/kaggle.md)).
+Outputs we keep go to Google Drive with a checksum (see [docs/kaggle.md](docs/kaggle.md)).
 
 ## Layout
 
@@ -50,14 +50,16 @@ tests/                       focused tests (splits, metrics, perturbation, confi
 
 Every result comes from one command. Run them in order; artifact versions get filled in as they exist.
 
-| Result | Command | Runs on | Artifact (private Kaggle dataset, `created_utc`) |
+| Result | Command | Runs on | Artifact |
 |---|---|---|---|
 | Version lock (S0.1), once | `python scripts/env_report.py configs/llama32_3b.yaml --write-lock` | Kaggle GPU | `requirements.lock` |
 | Environment check (S0.1) | `python scripts/env_report.py configs/llama32_3b.yaml` | Kaggle GPU | |
 | Annotation sheets (S1.1) | `python scripts/build_data.py configs/llama32_3b.yaml --sheets-only` | CPU | `outputs/data/sheets/` (local; needs the `model` extra) |
-| Prompt table (S1.5) | `python scripts/build_data.py configs/llama32_3b.yaml` | Kaggle CPU | `ipb-build-data-v…` |
-| Activations (S2.2) | `python scripts/extract.py configs/llama32_3b.yaml --prompts <prompts-v2.parquet>` | Kaggle GPU | `ipb-extract-3b-pass…` |
-| e5 embeddings (S2.3) | `python scripts/extract.py configs/llama32_3b.yaml --prompts <prompts-v2.parquet> --e5` | Kaggle GPU | `ipb-embed-e5-v…` |
+| Check of the returned sheets (S1.2) | `python scripts/build_data.py configs/llama32_3b.yaml --check-sheets` | CPU | log only |
+| Prompt table (S1.5) | `python scripts/build_data.py configs/llama32_3b.yaml` (the two steps below also do this) | CPU | in the output of the steps below |
+| Activations (S2.2) | `python scripts/extract.py configs/llama32_3b.yaml` | Kaggle GPU | pass 1 (development): `ipb-pass1.tar`, checksum in [compute_log.md](results/compute_log.md); pass 2: not run yet |
+| Pass 1 vs pass 2 (S2.2) | `python scripts/extract.py configs/llama32_3b.yaml --compare <pass1>/prompts-v1 <pass2>/prompts-v2` | CPU | `pass_consistency.csv` |
+| e5 embeddings (S2.3) | `python scripts/extract.py configs/llama32_3b.yaml --e5` | Kaggle GPU | `ipb-e5-v2.tar`: not run yet |
 | Sanity check vs pilot (S3.1) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment sanity` | CPU | |
 | Table 1, Fig. 1 (E1) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E1` | CPU | |
 | Table 2, Fig. 2 (E2) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E2` | CPU | |

@@ -316,6 +316,64 @@ def load_activations(
     return np.concatenate(parts), index
 
 
+def compare_passes(dir_a: str | Path, dir_b: str | Path, limit: float = 1e-2) -> pd.DataFrame:
+    """Compare the features of the prompts that two extraction passes share (S2.2). Each directory is
+    the prompts-<version> folder of a pass.
+
+    The difference is the norm of (a - b) over the norm of a, per prompt and layer. fp16 rounding can
+    exceed the plan's `limit` a little. A mix-up of prompts or positions gives values near 1, so a
+    difference above 0.1 raises."""
+    rows = []
+    for pooling in ["P0", "P1", "P2", "P3"]:
+        a, b = (next((Path(d) / pooling).glob("layers-*")) for d in (dir_a, dir_b))
+        index_a, index_b = (pd.read_parquet(d / "index.parquet") for d in (a, b))
+        for directory, index in [(a, index_a), (b, index_b)]:
+            if not index["prompt_id"].is_unique:
+                raise ValueError(f"{directory}: a prompt is cached more than once")
+        position_b = pd.Series(range(len(index_b)), index=index_b["prompt_id"])
+        shared_a = np.flatnonzero(index_a["prompt_id"].isin(index_b["prompt_id"]))
+        shared_b = position_b[index_a["prompt_id"].iloc[shared_a]].to_numpy()
+        if len(shared_a) == 0:
+            raise ValueError("the two passes share no prompts")
+        same_text = (
+            index_a["text_sha1"].to_numpy()[shared_a] == index_b["text_sha1"].to_numpy()[shared_b]
+        )
+        if not same_text.all():
+            raise ValueError(
+                f"{(~same_text).sum()} prompts have a different text in the two passes"
+            )
+        differences = []
+        for layer in [None] if pooling == "P0" else range(int(a.name.split("-")[-1]) + 1):
+            # fp32 here, because sums of squares overflow in fp16
+            x = load_activations(a, layer)[0][shared_a].astype(np.float32)
+            y = load_activations(b, layer)[0][shared_b].astype(np.float32)
+            differences.append(np.linalg.norm(x - y, axis=1) / np.linalg.norm(x, axis=1))
+        differences = np.stack(differences, axis=1)  # [prompts, layers]
+        prompt, layer = np.unravel_index(differences.argmax(), differences.shape)
+        rows.append(
+            {
+                "pooling": pooling,
+                "n_prompts": len(shared_a),
+                "median": np.median(differences),
+                "max": differences.max(),
+                "worst_prompt": index_a["prompt_id"].iloc[shared_a[prompt]],
+                "worst_layer": layer,
+                "prompts_over_limit": int((differences.max(axis=1) > limit).sum()),
+            }
+        )
+    table = pd.DataFrame(rows)
+    log.info(
+        "relative difference between the passes (prompts_over_limit = prompts with any layer above "
+        "%g, the plan's limit):\n%s",
+        limit,
+        table.to_string(),
+    )
+    # `not <=` also catches nan
+    if not (table["max"] <= 0.1).all():
+        raise ValueError("a difference above 0.1 is too large for rounding; look for a bug")
+    return table
+
+
 # ---------------------------------------------------------------------------------------------
 # e5 embeddings, baseline B4 (S2.3)
 # ---------------------------------------------------------------------------------------------

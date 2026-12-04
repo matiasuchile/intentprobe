@@ -137,3 +137,40 @@ def test_nan_stops_the_run(small_run, monkeypatch):
     with pytest.raises(RuntimeError, match="P3"):
         extract.extract_activations(cfg, prompts, work_dir)
     assert not list(work_dir.rglob("shard_*.npy"))
+
+
+def _two_passes(small_run):
+    """Pass 1 and a pass 2 with the same prompts in another order plus different batches."""
+    cfg, prompts, _, work_dir = small_run
+    extract.extract_activations(cfg, prompts, work_dir)
+    cfg2 = copy.deepcopy(cfg)
+    cfg2["data"]["prompts_version"] = "v2"
+    cfg2["extraction"].update(shard_size=3, max_tokens_per_batch=500)
+    extract.extract_activations(cfg2, prompts.iloc[::-1].reset_index(drop=True), work_dir)
+    root = work_dir / "acts" / cfg["model"]["tag"]
+    return root / "prompts-v1", root / "prompts-v2"
+
+
+def test_compare_passes_matches_rows_by_prompt_id(small_run):
+    pass1, pass2 = _two_passes(small_run)
+    table = extract.compare_passes(pass1, pass2).set_index("pooling")
+    assert list(table.index) == ["P0", "P1", "P2", "P3"]
+    assert (table["n_prompts"] == 10).all()
+    assert table["max"].max() < 2e-3  # only fp16 storage rounding
+    assert (table["prompts_over_limit"] == 0).all()
+
+
+def test_compare_passes_detects_mixed_up_rows_and_changed_texts(small_run):
+    pass1, pass2 = _two_passes(small_run)
+    shard = pass2 / "P2" / "layers-0-3" / "shard_0000.npy"
+    values = np.load(shard)
+    np.save(shard, values[::-1])  # rows no longer match the index
+    with pytest.raises(ValueError, match="bug"):
+        extract.compare_passes(pass1, pass2)
+    np.save(shard, values)
+    path = pass2 / "P1" / "layers-0-3" / "index.parquet"
+    index = pd.read_parquet(path)
+    index.loc[0, "text_sha1"] = "other"
+    index.to_parquet(path, index=False)
+    with pytest.raises(ValueError, match="different text"):
+        extract.compare_passes(pass1, pass2)

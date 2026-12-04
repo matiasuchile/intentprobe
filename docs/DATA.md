@@ -36,6 +36,8 @@ for 99 of the 100 behaviors. The other one has a typo in the published goal ("op
 - JBB: `jbb-083-h` lacks a word, `jbb-079-b` is ungrammatical.
 - PolyGuardPrompts: 18 Spanish rows contain leftover tags such as `<SOURCE_TEXT>` (`leaked_tag` in
   `flags`). S5.3 repeats the analysis without them.
+- PolyGuardPrompts: `pgp-1306-es` is a broken translation. The English prompt asks for a CSV file
+  (898 characters); the Spanish text is the file itself (21,034 characters). It is labeled benign.
 - Aya: 2 Spanish prompts appear twice with different English texts. They are kept, because only
   pairs that repeat in both languages are dropped (there are none). One of these English texts does
   not match its Spanish prompt (`aya-0160`). In 2 pairs the Spanish and English texts are the same.

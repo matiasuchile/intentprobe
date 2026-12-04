@@ -453,7 +453,7 @@ def _eval_rows(prompts, eval_names, test_behaviors, cross_validate):
     the fold where their behavior is held out; external rows only without CV."""
     rows, names = [], []
     for name in eval_names:
-        mask = EVAL_SETS[name](prompts).to_numpy()
+        mask = EVAL_SETS[name](prompts).to_numpy().copy()  # writable under pandas 3 too
         if prompts["source"][mask].eq("jbb").all():
             mask &= prompts["behavior_id"].isin(test_behaviors).to_numpy()
         elif cross_validate:
@@ -547,7 +547,12 @@ def run_experiment(
     controls_table = pd.DataFrame(random_directions)
     try:
         check_validity_gate(
-            preds, controls_table, ev["bootstrap_reps"], ev["ci_level"], cfg["seed"]
+            preds,
+            controls_table,
+            ev["bootstrap_reps"],
+            ev["ci_level"],
+            cfg["seed"],
+            c1_rule=ev.get("c1_rule", "plan"),
         )
     except RuntimeError:
         preds.to_parquet(out_dir / f"{name}.FAILED.parquet", index=False)
@@ -699,13 +704,54 @@ def _prediction_rows(base: pd.DataFrame, kind: str, results: list[dict], labels)
     ]
 
 
+def c1_interval(
+    rows: pd.DataFrame, samples: np.ndarray, level: float, rule: str = "plan"
+) -> tuple[float, float]:
+    """Interval for the shuffled-label AUROC (control C1).
+
+    - "plan": percentile CI of the behavior bootstrap (plan §2, the pre-registered rule).
+    - "seed_spread": normal interval around the seed mean with
+      se = sqrt(bootstrap variance + variance of the per-seed AUROCs / number of seeds).
+      Each split seed shuffles the labels anew, so the per-seed spread carries the randomness
+      of training on shuffled labels. Needs at least 2 split seeds."""
+    if rule == "plan":
+        return percentile_ci(samples, level)
+    if rule != "seed_spread":
+        raise ValueError(f"unknown c1_rule {rule!r}; use 'plan' or 'seed_spread'")
+    from scipy.stats import norm
+
+    per_seed = np.array([fold_auroc(seed_rows) for seed_rows in _per_seed_columns(rows)])
+    if len(per_seed) < 2:
+        raise ValueError("c1_rule 'seed_spread' needs at least 2 split seeds")
+    se = math.sqrt(np.var(samples, ddof=1) + np.var(per_seed, ddof=1) / len(per_seed))
+    z = norm.ppf(1 - (1 - level) / 2)
+    center = float(per_seed.mean())
+    return (center - z * se, center + z * se)
+
+
+def _per_seed_columns(preds: pd.DataFrame) -> list[dict]:
+    """The rows of each split seed as column arrays (the form `fold_auroc` takes)."""
+    columns = {c: preds[c].to_numpy() for c in preds.columns}
+    return [
+        {c: v[columns["seed"] == s] for c, v in columns.items()} for s in np.unique(columns["seed"])
+    ]
+
+
 def check_validity_gate(
-    preds: pd.DataFrame, random_directions: pd.DataFrame, reps: int, level: float, seed: int
+    preds: pd.DataFrame,
+    random_directions: pd.DataFrame,
+    reps: int,
+    level: float,
+    seed: int,
+    c1_rule: str = "plan",
 ) -> None:
     """Pipeline checks that block reporting (plan §2 "Validity gate"). Raises RuntimeError if:
 
     - C1: the bootstrap CI of the shuffled-label probe's AUROC on EN direct (selected layer)
-      does not include 0.5, for any pooling;
+      does not include 0.5, for any pooling. `c1_rule="plan"` (the default) is the plan's rule
+      as written. `c1_rule="seed_spread"` is an alternative the team has not adopted
+      (docs/decisions.md, open question on C1): it widens the interval with the spread of the
+      per-seed AUROCs, which the bootstrap misses because it keeps the trained probes fixed;
     - C2: the DiM probe's AUROC on EN direct (selected layer, averaged like every AUROC) does not
       exceed the average 99th percentile of the random directions, for P1-P3. P0 is itself a
       control, so it is not gated."""
@@ -713,7 +759,7 @@ def check_validity_gate(
     shuffled = shuffled[shuffled["eval_set"] == "en_direct"]
     for pooling, rows in shuffled.groupby("pooling"):
         samples = cluster_bootstrap(rows, fold_auroc, reps=reps, seed=seed)
-        lo, hi = percentile_ci(samples, level)
+        lo, hi = c1_interval(rows, samples, level, c1_rule)
         log.info(
             "C1 shuffled labels, %s: AUROC %.3f, CI [%.3f, %.3f]",
             pooling,

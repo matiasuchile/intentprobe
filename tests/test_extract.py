@@ -142,6 +142,7 @@ def test_nan_stops_the_run(small_run, monkeypatch):
 def _two_passes(small_run):
     """Pass 1 and a pass 2 with the same prompts in another order plus different batches."""
     cfg, prompts, _, work_dir = small_run
+    cfg["data"]["prompts_version"] = "v1"  # independent of the version in the config file
     extract.extract_activations(cfg, prompts, work_dir)
     cfg2 = copy.deepcopy(cfg)
     cfg2["data"]["prompts_version"] = "v2"

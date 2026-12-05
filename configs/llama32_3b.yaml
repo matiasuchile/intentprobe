@@ -17,7 +17,7 @@ chat_template:                # pinned; never rely on template defaults
   date_string: "26 Jul 2024"  # Llama 3.x inserts today's date otherwise
 
 data:
-  prompts_version: v1         # v1 = without human Spanish, v2 = complete (plan S1.5)
+  prompts_version: v2        # v1 = without human Spanish, v2 = complete (plan S1.5)
   human_dir: data/human       # committed annotation CSVs (plan S1.2)
   jbb:
     id: JailbreakBench/JBB-Behaviors

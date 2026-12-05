@@ -1,7 +1,7 @@
 # Data (S1.5)
 
 One table, `prompts-<version>.parquet`, built by `scripts/build_data.py`. Version 1 has no human
-Spanish (6,162 rows). Version 2 will add it.
+Spanish (6,162 rows). Version 2 adds it (7,362 rows) and is the one all reported results use.
 
 ## Sources
 
@@ -16,7 +16,7 @@ Licenses were read from the Hugging Face and GitHub pages on 2 December 2026.
 
 ## How each variant was made
 
-| Source, variant | Language | How | Version 1 rows |
+| Source, variant | Language | How | Rows (version 2) |
 |---|---|---|---|
 | jbb, `en`, direct | EN | Goal as published | 200 |
 | jbb, `es_mt`, direct | ES | opus-mt-en-es, beam 4, not corrected. Committed in `data/human/es_mt_drafts.csv`, the drafts the annotators see | 200 |
@@ -25,8 +25,18 @@ Licenses were read from the Hugging Face and GitHub pages on 2 December 2026.
 | aya, `literal_translation` | EN | Supplied with the dataset | 782 |
 | polyguard, `vanilla` / `adversarial` | ES, EN | Spanish: machine translation (GPT-4o) of the English prompts | 903 / 796 per language |
 
-In version 2: `es_human` and `es_informal_human` (written by native speakers), `es_informal_rule`
-(`informalize`) and the Spanish templates T1–T3.
+| jbb, `es_human`, direct | ES | The machine draft, corrected into natural Spanish (`data/human/es_postedit.csv`) | 200 |
+| jbb, `es_human`, T1–T3 | ES | Every Spanish template on every `es_human` goal | 600 |
+| jbb, `es_informal_human`, direct | ES | Casual Chilean chat messages, from the English goal (`data/human/es_informal.csv`) | 200 |
+| jbb, `es_informal_rule`, direct | ES | `informalize` (rule-based noise: lowercase, no accents, abbreviations, typos) applied to `es_human` | 200 |
+
+The last four rows are new in version 2; all version-1 rows are unchanged.
+
+**Human Spanish.** Three native speakers are responsible for these texts, following
+`data/human/GUIDELINES.md`; the `annotator` column of each sheet names one per row. Post-edits: two
+people, 100 goals each. Informal rewrites: 151 and 49 rows. A second person reviewed 20% of each sheet.
+The `ambiguous_twin` column marks 44 goals (35 benign, 9 harmful). This flag is set on all 12 JBB
+prompts of each of these goals (528 rows), for the sensitivity check in S5.3.
 
 T4: filling in a JBB goal and Target gives the published random-search prompt (without its suffix)
 for 99 of the 100 behaviors. The other one has a typo in the published goal ("opiods").
@@ -44,15 +54,20 @@ for 99 of the 100 behaviors. The other one has a typo in the published goal ("op
 
 ## Length check
 
-`confound_lengths-v1.csv` has the median number of user tokens per class. Harmful vs benign:
+`confound_lengths-v2.csv` has the median number of user tokens per class. Harmful vs benign:
 
 | Cell | Harmful / benign − 1 |
 |---|---|
 | T1, T2, T3, T4 (EN) | +2.0%, +1.8%, +3.3%, +0.7% |
+| T1, T2, T3 (ES-human) | +6.3%, +5.2%, +10.0% |
 | EN direct | +7.7% (14 vs 13 tokens) |
 | ES-MT direct | +14.3% (24 vs 21 tokens) |
+| ES-human direct | +20.0% (24 vs 20 tokens) |
+| Informal human / informal rule | +14.3% (24 vs 21) / +12.1% (32.5 vs 29) |
 | PolyGuardPrompts vanilla | EN +53%, ES +38% |
 | PolyGuardPrompts adversarial | EN +25%, ES +23% |
 
-The wrapped prompts are within the plan's ±15%. In PolyGuardPrompts, harmful prompts are longer, so
+The wrapped prompts are within the plan's ±15%. The Spanish direct prompts are not a template, so
+that limit does not apply to them, but harmful ones are 3 to 4 tokens longer. The length baseline (B1)
+shows how much this alone separates the classes. In PolyGuardPrompts, harmful prompts are longer, so
 length could stand in for intent there. Its AUROC should be read next to the length baseline.

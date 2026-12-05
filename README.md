@@ -59,7 +59,7 @@ Every result comes from one command. Run them in order; artifact versions get fi
 | Prompt table (S1.5) | `python scripts/build_data.py configs/llama32_3b.yaml` (the two steps below also do this) | CPU | in the output of the steps below |
 | Activations (S2.2) | `python scripts/extract.py configs/llama32_3b.yaml` | Kaggle GPU | `ipb-pass2.tar` (pass 1: `ipb-pass1.tar`, development only); checksums in [compute_log.md](results/compute_log.md) |
 | Pass 1 vs pass 2 (S2.2) | `python scripts/extract.py configs/llama32_3b.yaml --compare <pass1>/prompts-v1 <pass2>/prompts-v2` | CPU | `pass_consistency.csv` |
-| e5 embeddings (S2.3) | `python scripts/extract.py configs/llama32_3b.yaml --e5` | Kaggle GPU | `ipb-e5-v2.tar`: not run yet |
+| e5 embeddings (S2.3) | `python scripts/extract.py configs/llama32_3b.yaml --e5` | Kaggle GPU | `ipb-e5-v2.tar`, checksum in [compute_log.md](results/compute_log.md) |
 | Sanity check vs pilot (S3.1) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment sanity` | CPU | |
 | Table 1, Fig. 1 (E1) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E1` | CPU | |
 | Table 2, Fig. 2 (E2) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E2` | CPU | |

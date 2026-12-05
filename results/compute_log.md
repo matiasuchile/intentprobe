@@ -81,3 +81,20 @@ pass-1 vector, per prompt and layer. The plan's limit is 0.01.
 
 Most prompts give identical values; the largest differences are in PolyGuardPrompts, where the new
 prompts change how prompts are grouped into batches. All prompts are within the limit.
+
+# e5 embeddings, version 2 (S2.3): baseline B4 for all reported results
+
+Kaggle, 5 December 2026, commit `abc4ff0`, GPU. The GPU test of the run passed.
+
+| Quantity | Value |
+|---|---|
+| Embeddings | 7,362 × 1,024, all of length 1, no nan |
+| Time for encoding | about 2 minutes |
+| Prompts truncated to 512 tokens | 55, the same as in version 1 (29 JBB T4, 26 PolyGuardPrompts adversarial); no direct prompt |
+| Same prompts as in version 1 | largest difference 2e-6 |
+| Spanish Aya prompt closest to its own English translation | 96.7% |
+| JBB Spanish goal closest to its own English goal | es_human 100%, es_mt 100%, informal human 97.5% |
+
+Shared as `ipb-e5-v2.tar` (32 MB, `e5/` and `data/`), `created_utc` 2026-12-05T14:29:00:
+
+    1c46950eeba4cbaf30ecdab4641ea5f0310a2f28b43088d6ca739395c48398ea

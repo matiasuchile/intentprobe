@@ -45,3 +45,39 @@ direct prompts (E1, E2), and none of those is truncated.
 Shared as `ipb-e5-v1.tar` (27 MB), `created_utc` 2026-12-03T16:22:41:
 
     0d98113bece85b37b90f643303dcb43c2e33cceaeced41f97b6c311c93bf7d43
+
+# Pass 2 (S2.2): the activations for all reported results
+
+Kaggle, 5 December 2026, commit `abc4ff0`, one Tesla T4, fp16. The GPU test (P1 equals the pilot's
+feature) passed, because extraction only starts after it.
+
+| Quantity | Value |
+|---|---|
+| Prompts | 7,362 (prompt table version 2), the same table as a local build |
+| Tokens, including the chat template | 846,655 |
+| Speed | 2,130 tokens/s |
+| Time in the forward passes and shard writing | 397 s (0.11 GPU-h) |
+| Peak GPU memory | 13.3 GB |
+| Largest absolute activation in P1–P3 | 23.6 (layer 28) |
+| nan or inf | none |
+
+Shared as `ipb-pass2.tar` (3.8 GB, `acts/` and `data/`, 60 shards), `created_utc`
+2026-12-05T13:20:17:
+
+    4c389309f70217c4965fcece2542fe93df74b35b78b1943254ab8a994d9d2ca2
+
+## Pass 1 vs pass 2
+
+`python scripts/extract.py configs/llama32_3b.yaml --compare <...>/prompts-v1 <...>/prompts-v2` on the
+6,162 prompts that both passes share. The value is the size of the difference over the size of the
+pass-1 vector, per prompt and layer. The plan's limit is 0.01.
+
+| Position | Median | Largest | Prompts above 0.01 |
+|---|---|---|---|
+| P0 | 0 | 0.00007 | 0 |
+| P1 | 0 | 0.0034 | 0 |
+| P2 | 0 | 0.0046 | 0 |
+| P3 | 0 | 0.0013 | 0 |
+
+Most prompts give identical values; the largest differences are in PolyGuardPrompts, where the new
+prompts change how prompts are grouped into batches. All prompts are within the limit.

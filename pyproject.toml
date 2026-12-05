@@ -16,7 +16,7 @@ requires-python = ">=3.11"  # the Kaggle image runs Python 3.13
 #   The exact versions actually used are recorded in every artifact's meta.json.
 dependencies = [
     "numpy>=2.0",
-    "pandas>=2.2",
+    "pandas>=2.2,<3",  # 3.x returns read-only arrays; tested with 2.3.3 (requirements.lock)
     "pyarrow>=15",
     "scikit-learn==1.9.1",
     "scipy>=1.11",  # ranks and exact tests; scikit-learn already depends on it

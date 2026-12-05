@@ -194,3 +194,48 @@ def test_mcnemar_exact_known_values():
     # two-sided binomial: 2 * (C(12,0) + C(12,1) + C(12,2)) / 2**12
     assert mcnemar(a, b) == pytest.approx(2 * (1 + 12 + 66) / 4096)
     assert mcnemar(a, a) == 1.0
+
+
+def _shuffled_preds(seed_shift: dict, n_behaviors: int = 40) -> pd.DataFrame:
+    """Shuffled-label-like predictions: random scores, one harmful and one benign row per
+    behavior, 5 folds, and a per-seed shift of the harmful scores (`seed_shift`)."""
+    rng = np.random.default_rng(0)
+    rows = []
+    for split_seed, shift in seed_shift.items():
+        for b in range(n_behaviors):
+            for label in (0, 1):
+                score = rng.normal() + shift * label
+                rows.append(
+                    {"seed": split_seed, "behavior_id": b, "fold": b % 5, "label": label,
+                     "score": score}
+                )  # fmt: skip
+    return pd.DataFrame(rows)
+
+
+def test_c1_interval_plan_is_the_percentile_ci():
+    from intentprobe.evaluate import c1_interval, percentile_ci
+
+    samples = np.random.default_rng(1).normal(0.5, 0.03, 500)
+    preds = _shuffled_preds({0: 0.0, 1: 0.0})
+    assert c1_interval(preds, samples, 0.95) == percentile_ci(samples, 0.95)
+    assert c1_interval(preds, samples, 0.95, "plan") == percentile_ci(samples, 0.95)
+
+
+def test_c1_interval_seed_spread_is_wider_when_seeds_disagree():
+    from intentprobe.evaluate import c1_interval
+
+    samples = np.random.default_rng(1).normal(0.5, 0.03, 500)
+    agree = c1_interval(_shuffled_preds({0: 0.0, 1: 0.0, 2: 0.0}), samples, 0.95, "seed_spread")
+    disagree = c1_interval(_shuffled_preds({0: -0.6, 1: 0.0, 2: 0.6}), samples, 0.95, "seed_spread")
+    assert disagree[1] - disagree[0] > agree[1] - agree[0]
+    assert disagree[1] - disagree[0] > 2 * 1.96 * 0.03  # wider than the bootstrap alone
+
+
+def test_c1_interval_rejects_unknown_rule_and_single_seed():
+    from intentprobe.evaluate import c1_interval
+
+    samples = np.full(10, 0.5)
+    with pytest.raises(ValueError):
+        c1_interval(_shuffled_preds({0: 0.0}), samples, 0.95, "nope")
+    with pytest.raises(ValueError):
+        c1_interval(_shuffled_preds({0: 0.0}), samples, 0.95, "seed_spread")

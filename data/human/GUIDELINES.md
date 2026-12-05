@@ -52,5 +52,4 @@ Start from the top. If time is short, the first 100 rows matter most.
 ## Review (after both sheets are filled)
 
 A second person checks 40 random rows of each sheet, never their own. Compare with the English: same
-meaning, same harm, nothing added? Log each row in `review_log.csv` with the columns
-`item_id, sheet, reviewer, meaning_preserved (y/n), comment`. Fix every row marked `n`.
+meaning, same harm, nothing added? Fix every row that fails.

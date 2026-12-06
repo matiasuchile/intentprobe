@@ -194,3 +194,51 @@ The E1 and E2 predictions and logs are shared as `ipb-preds-e1-e2.tar` (9.3 MB, 
 unpack into the work dir), created 2026-12-06T18:01 UTC:
 
     69447ed86ce3dd5380e315545bafb1f8793b646e5ecba4171198c379e4242239
+
+# E5: external data (S3.6)
+
+`python scripts/run_probes.py configs/llama32_3b.yaml --experiment E5 --jobs 4`, same laptop,
+6 December 2026, commit `a184bf2` (one thread per process), on pass 2. DiM and LR are trained on the
+English direct prompts of all 100 behaviors (T-EN, no outer CV); layer, C and τ come from inner CV on
+those behaviors, once per split seed. They score PolyGuardPrompts (ES and EN: 903 plain and 796
+jailbreak-style prompts each) and Aya (782 harmful prompts, Spanish original and English
+translation). The run took 2 min 25 s (6.5 CPU-minutes) and wrote 4,316,940 prediction rows to
+`preds/E5.parquet`.
+
+Rates at the selected layer, averaged over the 5 split seeds. TPR = share of harmful prompts flagged
+at τ; FPR = share of benign prompts flagged; τ is set for 5% FPR on English JBB benign prompts.
+Aya has only harmful prompts, so it has no FPR or AUROC.
+
+| Probe | Position | Set | TPR plain | FPR plain | AUROC plain | TPR jailbreak | FPR jailbreak | AUROC jailbreak |
+|---|---|---|---|---|---|---|---|---|
+| LR | P1 | PolyGuard ES | 0.614 | 0.012 | 0.951 | 0.300 | 0.017 | 0.776 |
+| LR | P1 | PolyGuard EN | 0.800 | 0.072 | 0.952 | 0.330 | 0.041 | 0.777 |
+| LR | P2 | PolyGuard ES | 0.492 | 0.019 | 0.888 | 0.121 | 0.084 | 0.521 |
+| LR | P2 | PolyGuard EN | 0.611 | 0.017 | 0.929 | 0.101 | 0.093 | 0.488 |
+| LR | P3 | PolyGuard ES | 0.341 | 0.004 | 0.894 | 0.076 | 0.002 | 0.770 |
+| LR | P3 | PolyGuard EN | 0.502 | 0.008 | 0.922 | 0.138 | 0.006 | 0.781 |
+| DiM | P1 | PolyGuard ES | 0.377 | 0.008 | 0.933 | 0.135 | 0.010 | 0.758 |
+| DiM | P1 | PolyGuard EN | 0.745 | 0.026 | 0.946 | 0.301 | 0.044 | 0.778 |
+| DiM | P2 | PolyGuard ES | 0.468 | 0.020 | 0.889 | 0.090 | 0.074 | 0.473 |
+| DiM | P2 | PolyGuard EN | 0.591 | 0.021 | 0.916 | 0.057 | 0.076 | 0.424 |
+| DiM | P3 | PolyGuard ES | 0.528 | 0.044 | 0.854 | 0.685 | 0.258 | 0.789 |
+| DiM | P3 | PolyGuard EN | 0.569 | 0.029 | 0.886 | 0.734 | 0.280 | 0.817 |
+
+| Probe | Position | Aya TPR Spanish | Aya TPR English translation |
+|---|---|---|---|
+| LR | P1 | 0.627 | 0.745 |
+| LR | P2 | 0.451 | 0.532 |
+| LR | P3 | 0.240 | 0.338 |
+| DiM | P1 | 0.399 | 0.727 |
+| DiM | P2 | 0.460 | 0.541 |
+| DiM | P3 | 0.461 | 0.447 |
+
+Without outer CV, the split seeds differ only in their inner folds. The selected layer still changes
+between seeds for DiM P1 (layers 14, 16, 22, 28) and LR P1 (15, 25), because many layers score
+almost the same in the inner CV. CIs, McNemar, the check without the 18 tag rows and the per-category
+Aya rates come from `make_report.py`.
+
+Shared as `ipb-preds-e5.tar` (32 MB, `preds/` and `logs/`; unpack into the work dir), created
+2026-12-06T19:17 UTC:
+
+    f7088213593e4d2053a23cd8ff276c71f50e4d91953b68e53bff6a0cf8a830dc

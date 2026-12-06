@@ -98,3 +98,19 @@ Kaggle, 5 December 2026, commit `abc4ff0`, GPU. The GPU test of the run passed.
 Shared as `ipb-e5-v2.tar` (32 MB, `e5/` and `data/`), `created_utc` 2026-12-05T14:29:00:
 
     1c46950eeba4cbaf30ecdab4641ea5f0310a2f28b43088d6ca739395c48398ea
+
+# Sanity check (S3.1)
+
+`python scripts/run_probes.py configs/llama32_3b.yaml --experiment sanity` on a laptop CPU (8 cores),
+5 December 2026, commit `a6f20dc`, on pass 2. It repeats the ES pilot's setup: training on English and
+machine-translated Spanish direct prompts (T-EN+MT), P1, layer 13, 5 folds × 5 split seeds, grouped by
+behavior. AUROC is averaged over folds and seeds. The plan expects 0.97 to 0.99 (the pilot had 0.986).
+
+| Probe | EN and ES-MT together | EN direct | ES-MT direct |
+|---|---|---|---|
+| Logistic regression | 0.990 | 0.995 | 0.984 |
+| MLP | 0.988 | 0.994 | 0.980 |
+
+Both are in the expected range, so the probe engine reproduces the pilot. The run took 11.8 minutes
+(61 CPU-minutes on about 5 cores), most of it for the MLP. This is not the plan's timing check (a full
+T-EN × LR × P1 run over all layers), which is still to be measured.

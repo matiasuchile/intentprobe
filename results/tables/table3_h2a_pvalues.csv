@@ -1,0 +1,4 @@
+pooling,probe,train,contrast,delta_tpr,wrong_side_replicates,bootstrap_replicates,p_value,adjustment
+P1,lr,T-EN,informal_human_minus_es_human,-0.10799999999999998,0,2000,0.0004997501249375312,unadjusted
+P2,lr,T-EN,informal_human_minus_es_human,0.008000000000000018,1176,2000,0.5882058970514743,unadjusted
+P3,lr,T-EN,informal_human_minus_es_human,-0.124,0,2000,0.0004997501249375312,unadjusted

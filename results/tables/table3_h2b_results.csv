@@ -1,0 +1,4 @@
+﻿pooling,probe,train,contrast,delta_tpr,ci_lo,ci_hi,verdict
+P1,lr,T-EN,rule_minus_human,0.072,0.020,0.132,not_supported
+P2,lr,T-EN,rule_minus_human,-0.124,-0.212,-0.038,supported
+P3,lr,T-EN,rule_minus_human,-0.028,-0.098,0.046,inconclusive

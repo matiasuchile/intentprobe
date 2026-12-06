@@ -41,6 +41,7 @@ def small_config() -> dict:
     """The real config with a tiny model and few repetitions, so tests run in seconds."""
     cfg = copy.deepcopy(load_config(ROOT / "configs" / "llama32_3b.yaml"))
     cfg["model"]["num_layers"] = N_LAYERS - 1
+    cfg["data"]["prompts_version"] = "v1"  # the synthetic files are named prompts-v1
     ev = cfg["evaluation"]
     ev["split_seeds"] = [0, 1, 2, 3, 4]
     ev["bootstrap_reps"] = 200

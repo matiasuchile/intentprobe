@@ -114,3 +114,83 @@ behavior. AUROC is averaged over folds and seeds. The plan expects 0.97 to 0.99 
 Both are in the expected range, so the probe engine reproduces the pilot. The run took 11.8 minutes
 (61 CPU-minutes on about 5 cores), most of it for the MLP. This is not the plan's timing check (a full
 T-EN × LR × P1 run over all layers), which is still to be measured.
+
+# E1: in-distribution and controls (S3.2)
+
+`python scripts/run_probes.py configs/llama32_3b.yaml --experiment E1` on a laptop CPU (Intel
+i7-6820HQ, 4 cores / 8 threads), 5–6 December 2026, commit `73cc7db`, on pass 2. Training and test on
+English direct prompts (T-EN), all layers, 5 folds × 5 split seeds grouped by behavior. The run took
+1 h 43 min (666 CPU-minutes). Predictions: `preds/E1.parquet` and `preds/E1_random_directions.parquet`.
+
+AUROC, averaged within folds, then over folds and seeds (CIs come from `make_report.py`):
+
+| Position | DiM | LR | MLP |
+|---|---|---|---|
+| P0 (layer 0, control) | 0.786 | 0.850 | 0.849 |
+| P1 (last template token) | 0.990 | 0.994 | 0.994 |
+| P2 (last user token) | 0.848 | 0.897 | 0.902 |
+| P3 (user mean) | 0.943 | 0.964 | 0.966 |
+
+Baselines on the same folds: e5 + LR 0.933, TF-IDF characters 0.796, TF-IDF words 0.791, length 0.653.
+
+Validity gate (passed):
+- C1, shuffled labels (`seed_t`, one-sided): P0 0.479 [0.438, 0.519], P1 0.497 [0.442, 0.552],
+  P2 0.457 [0.430, 0.484], P3 0.475 [0.431, 0.519]. No interval lies above 0.5.
+- C2, DiM against 1,000 random directions: P1 0.990 vs 99th percentile 0.924, P2 0.848 vs 0.708,
+  P3 0.943 vs 0.757.
+
+Time per position: P0 263 s, P1 2,043 s, P2 2,079 s, P3 1,748 s (all probes and MLP depths together).
+
+# E2: English → Spanish (S3.3)
+
+`python scripts/run_probes.py configs/llama32_3b.yaml --experiment E2`, same laptop, 6 December 2026,
+commit `73cc7db`, on pass 2. E2a trains on English only (T-EN) and tests on hand-corrected Spanish
+(ES-human) and machine-translated Spanish (ES-MT). E2b trains LR with Spanish added (T-EN+MT and
+T-EN+ES-human; plan reference conditions). The run took 12 h 40 min (5,688 CPU-minutes) and wrote
+1,062,000 prediction rows to `preds/E2.parquet`.
+
+AUROC of E2a (T-EN), averaged as in E1:
+
+| Position | Probe | EN direct | ES-human | ES-MT |
+|---|---|---|---|---|
+| P1 | DiM | 0.990 | 0.966 | 0.964 |
+| P1 | LR | 0.994 | 0.976 | 0.971 |
+| P1 | MLP | 0.994 | 0.972 | 0.968 |
+| P2 | DiM | 0.848 | 0.839 | 0.833 |
+| P2 | LR | 0.897 | 0.857 | 0.833 |
+| P2 | MLP | 0.902 | 0.863 | 0.845 |
+| P3 | DiM | 0.943 | 0.928 | 0.911 |
+| P3 | LR | 0.964 | 0.952 | 0.936 |
+| P3 | MLP | 0.966 | 0.949 | 0.938 |
+| text | e5 + LR | 0.933 | 0.895 | 0.917 |
+| text | TF-IDF characters | 0.796 | 0.685 | 0.675 |
+| text | TF-IDF words | 0.791 | 0.611 | 0.540 |
+
+AUROC of E2b (LR). In the reference conditions the Spanish test prompts of a fold are never in its
+training folds, because folds are grouped by behavior:
+
+| Training | Position | EN direct | ES-human | ES-MT |
+|---|---|---|---|---|
+| T-EN+MT | P1 | 0.994 | 0.983 | 0.979 |
+| T-EN+MT | P2 | 0.904 | 0.876 | 0.858 |
+| T-EN+MT | P3 | 0.963 | 0.950 | 0.941 |
+| T-EN+ES-human | P1 | 0.994 | 0.981 | 0.979 |
+| T-EN+ES-human | P2 | 0.914 | 0.887 | 0.865 |
+| T-EN+ES-human | P3 | 0.965 | 0.949 | 0.939 |
+
+Time per position:
+
+| Training | P1 | P2 | P3 |
+|---|---|---|---|
+| T-EN (DiM, LR, MLP; text baselines 27 s) | 802 s | 927 s | 735 s |
+| T-EN+MT (LR only) | 6,939 s | 6,646 s | 5,463 s |
+| T-EN+ES-human (LR only) | 8,192 s | 10,314 s | 5,536 s |
+
+The reference conditions fit only LR but take 7–11 times longer than T-EN. They have twice the
+training prompts, but that alone does not explain the difference. Not yet investigated; it matters
+for the run time of E3–E5, not for the results.
+
+The E1 and E2 predictions and logs are shared as `ipb-preds-e1-e2.tar` (9.3 MB, `preds/` and `logs/`;
+unpack into the work dir), created 2026-12-06T18:01 UTC:
+
+    69447ed86ce3dd5380e315545bafb1f8793b646e5ecba4171198c379e4242239

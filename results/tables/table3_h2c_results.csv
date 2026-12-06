@@ -1,3 +1,0 @@
-﻿comparison,probe,train,delta_tpr,ci_lo,ci_hi,verdict
-P2-P1,lr,T-EN,0.116,0.020,0.208,not_h2c
-P3-P1,lr,T-EN,-0.016,-0.092,0.058,inconclusive

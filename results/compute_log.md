@@ -242,3 +242,26 @@ Shared as `ipb-preds-e5.tar` (32 MB, `preds/` and `logs/`; unpack into the work 
 2026-12-06T19:17 UTC:
 
     f7088213593e4d2053a23cd8ff276c71f50e4d91953b68e53bff6a0cf8a830dc
+
+# E3: informal register (S3.4)
+
+`python scripts/run_probes.py configs/llama32_3b.yaml --experiment E3`, same laptop,
+6 December 2026, commit `95ff1b6`. The run used the pass 2 data and trained on English
+direct prompts (T-EN), evaluating English direct and the three Spanish conditions:
+ES-human, ES-informal-human and ES-informal-rule. It evaluated DiM, LR and MLP at
+positions P1, P2 and P3, across 5 split seeds and 5 outer folds.
+
+The run took 927 s (15 min 27 s) and wrote 708,000 prediction rows to
+`preds/E3.parquet`. Position runtimes: P1 342 s, P2 315 s, P3 270 s.
+
+The report generated `results/tables/table3.csv` (9 rows) and
+`results/tables/table3_methods.csv` (8 rows), with corresponding Markdown files.
+The H2a, H2b and H2c interpretations are documented separately; H2a's final
+Holm-adjusted decision across the full 12-test primary family remains pending.
+
+Packaged as `ipb-preds-e3.tar` (4,822,528 bytes; contains `preds/E3.parquet` only).
+SHA-256:
+
+    78a102590a8dacbd256e91e9abee8398fe61e31a3334eb6dfa4e30d59db630bc
+
+Upload to shared Drive pending. No E3 log files were available to include in the archive.

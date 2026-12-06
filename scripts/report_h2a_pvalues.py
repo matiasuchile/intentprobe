@@ -1,4 +1,13 @@
-﻿import argparse
+﻿"""Exploratory E3 analysis: unadjusted one-sided bootstrap p-values for H2a.
+
+This script does NOT produce the official H2a verdict. It tests whether
+delta TPR (informal-human minus ES-human) is below zero. The project criterion
+also requires a point estimate <= -0.10, a confidence interval below zero,
+and no increase in benign FPR. The final decision requires Holm correction
+across the full 12-test primary family.
+"""
+
+import argparse
 from pathlib import Path
 
 import numpy as np

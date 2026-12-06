@@ -43,4 +43,6 @@ The hypothesis predicts that P3 loses less TPR on informal-human text than P1. T
 - These results concern E3 only and do not establish that the project's global validity gates have passed.
 - H2a's final verdict remains pending the Holm correction across all 12 primary tests.
 - Confidence intervals are bootstrap intervals reported by the E3 analysis.
+- **Prompt opener concentration:** Five reflexive imperative openers (`escribete`, `explicate`, `armate`, `tirate`, `cuentate`) account for 139 of the 200 informal-human prompts (69.5%). Their distribution is not uniform across classes: for example, `tirate` starts 17 harmful and 4 benign prompts, while `cuentate` starts 1 harmful and 14 benign prompts. Therefore, part of the observed informal-human effect may reflect opener-specific or class-correlated lexical cues rather than informal register alone.
+- **Method comparison limitation:** The method columns of Table 3 compare TPR at tau on informal-human prompts. Probes can have different FPR at the same tau (at P3, DiM has 0.088 versus 0.032 for LR on informal-human). Therefore, these TPR differences should not be interpreted as a fully equivalent comparison of overall performance. H4b is defined on AUROC, and its verdict belongs in S5.1.
 - Source tables: `results/tables/table3.csv` and `results/tables/table3_methods.csv`.

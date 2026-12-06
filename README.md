@@ -61,11 +61,14 @@ Every result comes from one command. Run them in order; artifact versions get fi
 | Pass 1 vs pass 2 (S2.2) | `python scripts/extract.py configs/llama32_3b.yaml --compare <pass1>/prompts-v1 <pass2>/prompts-v2` | CPU | `pass_consistency.csv` |
 | e5 embeddings (S2.3) | `python scripts/extract.py configs/llama32_3b.yaml --e5` | Kaggle GPU | `ipb-e5-v2.tar`, checksum in [compute_log.md](results/compute_log.md) |
 | Sanity check vs pilot (S3.1) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment sanity` | CPU | |
-| Table 1, Fig. 1 (E1) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E1` | CPU | |
-| Table 2, Fig. 2 (E2) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E2` | CPU | |
+| Table 1, Fig. 1 (E1) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E1` | CPU | `ipb-preds-e1-e2.tar`, checksum in [compute_log.md](results/compute_log.md) |
+| Table 2, Fig. 2 (E2) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E2` | CPU | `ipb-preds-e1-e2.tar` |
 | Table 3 (E3) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E3` | CPU | |
 | Table 4, Fig. 3 (E4) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E4` | CPU | |
 | Table 5 (E5) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E5` | CPU | |
 | All tables and figures (S5.1–S5.2; verdicts are written by hand) | `python scripts/make_report.py configs/llama32_3b.yaml` | CPU | |
+
+`run_probes.py` takes `--jobs N` to run N split seeds in parallel (N = physical cores, e.g. 4 on
+a laptop). It changes only the speed, not the predictions.
 
 Status: not yet run.

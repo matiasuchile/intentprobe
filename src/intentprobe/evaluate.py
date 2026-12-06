@@ -470,6 +470,7 @@ def run_experiment(
     prompts_path: str | None = None,
     acts_root: str | None = None,
     e5_dir: str | None = None,
+    n_jobs: int = 1,
 ) -> pd.DataFrame:
     """Run one experiment entry of the config: outer folds x split seeds, nested inner CV for
     layer / C / MLP epochs / tau, all probes, baselines and controls. Returns (and saves to
@@ -477,7 +478,12 @@ def run_experiment(
 
     Inputs default to the work-dir layout; on Kaggle pass the attached datasets' paths. If a
     validity-gate control fails, the predictions are saved as `<name>.FAILED.parquet` and the run
-    raises, so no table can be built from them."""
+    raises, so no table can be built from them.
+
+    `n_jobs` split seeds run in parallel processes, each with one thread (see `_run_seed_1thread`),
+    so the predictions do not depend on `n_jobs` or on the machine."""
+    from joblib import Parallel, delayed
+
     exp = cfg["experiments"][name]
     ev = cfg["evaluation"]
     version = cfg["data"]["prompts_version"]
@@ -519,8 +525,8 @@ def run_experiment(
             kinds = [k for p, k in feature_kinds if p == pooling]
             # Controls C1-C2 are about the model's activations, not the text baselines
             pooling_controls = controls if pooling in ("P0", "P1", "P2", "P3") else []
-            for split_seed in ev["split_seeds"]:
-                part, rd = _run_seed(
+            per_seed = Parallel(n_jobs=n_jobs)(
+                delayed(_run_seed_1thread)(
                     cfg,
                     exp,
                     prompts,
@@ -535,6 +541,9 @@ def run_experiment(
                     split_seed,
                     cross_validate,
                 )
+                for split_seed in ev["split_seeds"]
+            )
+            for part, rd in per_seed:  # in split-seed order, whatever finished first
                 parts.append(part)
                 random_directions += rd
             log.info("%s %s %s: done in %.0f s", name, condition, pooling, time.time() - began)
@@ -562,6 +571,25 @@ def run_experiment(
         controls_table.to_parquet(out_dir / f"{name}_random_directions.parquet", index=False)
     _log_summary(preds)
     return preds
+
+
+def _run_seed_1thread(*args):
+    """_run_seed with every thread pool (OpenBLAS, OpenMP, torch) limited to one thread.
+
+    Why: numpy, scipy and scikit-learn each start one thread per logical CPU. On small LR fits
+    these pools wait on each other: a fit was about 20 times slower with 8 threads than with 1.
+    The thread count also changes the rounding inside the LR solver, so fixing it to 1 makes the
+    results the same on every machine. Parallelism comes from running split seeds in processes."""
+    from threadpoolctl import threadpool_limits
+
+    try:
+        import torch
+
+        torch.set_num_threads(1)
+    except ImportError:  # torch is only needed for the MLP
+        pass
+    with threadpool_limits(1):
+        return _run_seed(*args)
 
 
 def _run_seed(

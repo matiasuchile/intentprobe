@@ -140,6 +140,13 @@ def test_method_columns_have_cis(synthetic_preds):
     assert (table["ci_lo"] <= table["diff"]).all() and (table["diff"] <= table["ci_hi"]).all()
 
 
+def test_parallel_seeds_give_the_same_predictions(synthetic_world, synthetic_preds):
+    # E1 has every probe kind (DiM, LR, MLP), baselines and both controls
+    cfg, work_dir = synthetic_world
+    parallel = run_experiment(cfg, "E1", str(work_dir), n_jobs=2)
+    pd.testing.assert_frame_equal(parallel, synthetic_preds["E1"])
+
+
 def test_features_are_matched_by_prompt_id(synthetic_world):
     cfg, work_dir = synthetic_world
     prompts = pd.read_parquet(work_dir / "data" / "prompts-v1.parquet")

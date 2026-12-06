@@ -54,6 +54,7 @@ evaluation:
   n_inner_folds: 4
   split_seeds: [0, 1, 2, 3, 4]
   fpr_target: 0.05            # tau = split-conformal threshold at this FPR
+  c1_rule: seed_t             # C1 interval from the per-seed AUROCs (docs/decisions.md)
   bootstrap_reps: 2000
   ci_level: 0.95
   tost_margin_auroc: 0.01

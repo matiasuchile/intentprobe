@@ -212,6 +212,19 @@ def test_validity_gate_passes_at_chance_and_raises_on_leakage():
         check_validity_gate(_gate_preds(1.0, rng), random_dirs, reps=200, level=0.95, seed=0)
 
 
+@pytest.mark.parametrize("rule", ["plan", "seed_t"])
+def test_c1_gate_is_one_sided(rule):
+    # Leakage can only push the shuffled-label AUROC above 0.5; far below 0.5 must not stop the run
+    rng = np.random.default_rng(0)
+    random_dirs = pd.DataFrame({"pooling": ["P1"], "random_p99": [0.7]})
+    below = _gate_preds(-1.0, rng)
+    check_validity_gate(below, random_dirs, reps=200, level=0.95, seed=0, c1_rule=rule)
+    with pytest.raises(RuntimeError, match="above 0.5"):
+        check_validity_gate(
+            _gate_preds(1.0, rng), random_dirs, reps=200, level=0.95, seed=0, c1_rule=rule
+        )
+
+
 def test_validity_gate_raises_when_dim_does_not_beat_random_directions():
     preds = _gate_preds(0.0, np.random.default_rng(1))
     strong_random = pd.DataFrame({"pooling": ["P1", "P0"], "random_p99": [0.999, 0.999]})

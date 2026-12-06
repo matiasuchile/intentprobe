@@ -10,6 +10,7 @@ from intentprobe.evaluate import (
     auroc,
     cluster_bootstrap,
     conformal_tau,
+    fold_auroc,
     fold_masks,
     holm,
     mcnemar,
@@ -239,3 +240,18 @@ def test_c1_interval_rejects_unknown_rule_and_single_seed():
         c1_interval(_shuffled_preds({0: 0.0}), samples, 0.95, "nope")
     with pytest.raises(ValueError):
         c1_interval(_shuffled_preds({0: 0.0}), samples, 0.95, "seed_spread")
+
+
+def test_c1_interval_seed_t_uses_the_per_seed_aurocs():
+    from scipy.stats import t
+
+    from intentprobe.evaluate import _per_seed_columns, c1_interval
+
+    preds = _shuffled_preds({0: -0.3, 1: 0.0, 2: 0.3, 3: 0.1, 4: -0.1})
+    per_seed = np.array([fold_auroc(rows) for rows in _per_seed_columns(preds)])
+    half = t.ppf(0.975, 4) * per_seed.std(ddof=1) / np.sqrt(5)
+    lo, hi = c1_interval(preds, np.full(10, 0.9), 0.95, "seed_t")  # samples are ignored
+    assert lo == pytest.approx(per_seed.mean() - half)
+    assert hi == pytest.approx(per_seed.mean() + half)
+    with pytest.raises(ValueError):
+        c1_interval(_shuffled_preds({0: 0.0, 1: 0.0}), np.full(10, 0.5), 0.95, "seed_t")

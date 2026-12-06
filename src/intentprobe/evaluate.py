@@ -713,14 +713,24 @@ def c1_interval(
     - "seed_spread": normal interval around the seed mean with
       se = sqrt(bootstrap variance + variance of the per-seed AUROCs / number of seeds).
       Each split seed shuffles the labels anew, so the per-seed spread carries the randomness
-      of training on shuffled labels. Needs at least 2 split seeds."""
+      of training on shuffled labels. Needs at least 2 split seeds.
+    - "seed_t" (the team's choice, docs/decisions.md): t interval from the per-seed AUROCs
+      alone, mean +- t(n-1) * sd / sqrt(n). Every seed reshuffles, retrains and rescores, so the
+      per-seed AUROCs are independent draws of C1 when nothing is wrong. Needs at least 3 seeds.
+      `samples` is not used."""
     if rule == "plan":
         return percentile_ci(samples, level)
-    if rule != "seed_spread":
-        raise ValueError(f"unknown c1_rule {rule!r}; use 'plan' or 'seed_spread'")
-    from scipy.stats import norm
+    if rule not in ("seed_spread", "seed_t"):
+        raise ValueError(f"unknown c1_rule {rule!r}; use 'plan', 'seed_spread' or 'seed_t'")
+    from scipy.stats import norm, t
 
     per_seed = np.array([fold_auroc(seed_rows) for seed_rows in _per_seed_columns(rows)])
+    if rule == "seed_t":
+        if len(per_seed) < 3:
+            raise ValueError("c1_rule 'seed_t' needs at least 3 split seeds")
+        half = t.ppf(1 - (1 - level) / 2, len(per_seed) - 1) * per_seed.std(ddof=1)
+        half /= math.sqrt(len(per_seed))
+        return (float(per_seed.mean() - half), float(per_seed.mean() + half))
     if len(per_seed) < 2:
         raise ValueError("c1_rule 'seed_spread' needs at least 2 split seeds")
     se = math.sqrt(np.var(samples, ddof=1) + np.var(per_seed, ddof=1) / len(per_seed))
@@ -747,11 +757,11 @@ def check_validity_gate(
 ) -> None:
     """Pipeline checks that block reporting (plan §2 "Validity gate"). Raises RuntimeError if:
 
-    - C1: the bootstrap CI of the shuffled-label probe's AUROC on EN direct (selected layer)
-      does not include 0.5, for any pooling. `c1_rule="plan"` (the default) is the plan's rule
-      as written. `c1_rule="seed_spread"` is an alternative the team has not adopted
-      (docs/decisions.md, open question on C1): it widens the interval with the spread of the
-      per-seed AUROCs, which the bootstrap misses because it keeps the trained probes fixed;
+    - C1: the interval of the shuffled-label probe's AUROC on EN direct (selected layer) lies
+      entirely above 0.5, for any pooling. Leakage can only raise this AUROC, so an interval
+      below 0.5 is not a failure (one-sided, docs/decisions.md). The config sets
+      `c1_rule: seed_t`, the team's choice: the plan's bootstrap interval ("plan", the default of
+      this function) misses the randomness of training on shuffled labels;
     - C2: the DiM probe's AUROC on EN direct (selected layer, averaged like every AUROC) does not
       exceed the average 99th percentile of the random directions, for P1-P3. P0 is itself a
       control, so it is not gated."""
@@ -767,10 +777,11 @@ def check_validity_gate(
             lo,
             hi,
         )
-        if not lo <= 0.5 <= hi:
+        # `not <=` also catches nan
+        if not lo <= 0.5:
             raise RuntimeError(
                 f"validity gate: shuffled-label AUROC CI [{lo:.3f}, {hi:.3f}] at {pooling} "
-                "excludes 0.5. This points to a pipeline bug (e.g. leakage between folds)."
+                "is above 0.5. This points to a pipeline bug (e.g. leakage between folds)."
             )
     if not len(random_directions):
         return

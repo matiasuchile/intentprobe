@@ -265,3 +265,47 @@ SHA-256:
     78a102590a8dacbd256e91e9abee8398fe61e31a3334eb6dfa4e30d59db630bc
 
 Upload to shared Drive pending. No E3 log files were available to include in the archive.
+
+# E4: wrapping with matched benign controls (S3.5)
+
+`python scripts/run_probes.py configs/llama32_3b.yaml --experiment E4 --jobs 4` on a desktop CPU (12
+threads), 6 December 2026, commit `a40a4e8`, on pass 2 (`ipb-pass2.tar`, checksum checked). Training on
+English direct prompts (T-EN), P1–P3, DiM, LR and MLP, 5 folds × 5 split seeds grouped by behavior.
+Scored on EN direct, ES-human direct, EN wrapped (T1–T4) and ES wrapped (T1–T3). The run took 18
+minutes and wrote 1,593,000 prediction rows to `preds/E4.parquet`. `python scripts/make_report.py`
+(B = 2,000) then wrote `results/tables/table4.csv`, `table4_methods.csv` and
+`results/figures/fig3_scores.pdf`; it took 18 minutes.
+
+AUROC over all wrapped prompts of a language, averaged over folds and seeds (the per-template AUROC with
+CIs is in `table4.csv`):
+
+| Position | Probe | EN direct | EN wrapped | ES-human direct | ES wrapped |
+|---|---|---|---|---|---|
+| P1 | LR | 0.994 | 0.887 | 0.976 | 0.913 |
+| P1 | MLP | 0.994 | 0.876 | 0.972 | 0.915 |
+| P2 | LR | 0.897 | 0.669 | 0.857 | 0.679 |
+| P2 | MLP | 0.902 | 0.665 | 0.863 | 0.681 |
+| P3 | LR | 0.964 | 0.920 | 0.952 | 0.914 |
+| P3 | MLP | 0.966 | 0.920 | 0.949 | 0.918 |
+
+Mean change in benign false-alarm rate, wrapped minus direct (at τ), with 95% CI (`table4.csv`, row
+`mean`; EN against EN direct, ES against ES-human direct):
+
+| Position | Probe | EN | ES |
+|---|---|---|---|
+| P1 | LR | +0.072 [0.045, 0.099] | +0.187 [0.149, 0.227] |
+| P1 | MLP | +0.044 [0.017, 0.070] | +0.141 [0.107, 0.177] |
+| P1 | DiM | +0.069 [0.035, 0.104] | +0.203 [0.166, 0.239] |
+| P3 | LR | −0.018 [−0.047, 0.007] | −0.016 [−0.034, −0.002] |
+| P3 | DiM | +0.248 [0.213, 0.284] | +0.061 [0.036, 0.089] |
+
+Observations, not verdicts (the team writes those):
+- The false-alarm increase depends on the template. For LR P1, T1 gives +0.256 (EN) and +0.404 (ES);
+  T3 gives 0.000 and +0.078.
+- AUROC within a template: LR P1 is at least 0.905 in every template (lowest lower bound 0.875, EN T4).
+  P2 is near chance in T2 (0.51 EN, 0.57 ES). LR P3 is at least 0.950 everywhere.
+- E4 has no C1 or C2 controls (E1 has them). The validity gate did not apply to this run.
+
+Shared as `ipb-preds-e4.tar` (10.6 MB, `preds/`; unpack into the work dir), created 2026-12-07T01:54 UTC:
+
+    951fd00c8aae914314f77d549d4fce9744b7ba168e333aabc41b0fc09ba45568

@@ -1,0 +1,17 @@
+comparison,diff,ci_lo,ci_hi,eval_set
+dim - lr (P1),-0.0142,-0.0206,-0.0073,en_wrapped
+dim - lr (P2),-0.0406,-0.0552,-0.0271,en_wrapped
+dim - lr (P3),0.0001,-0.013,0.0137,en_wrapped
+mlp - lr (P1),-0.0113,-0.014,-0.0086,en_wrapped
+mlp - lr (P2),-0.0046,-0.0101,0.0002,en_wrapped
+mlp - lr (P3),0.0001,-0.0042,0.004,en_wrapped
+P2 - P1 (lr),-0.2183,-0.2379,-0.1982,en_wrapped
+P3 - P1 (lr),0.0323,0.0128,0.0498,en_wrapped
+dim - lr (P1),-0.0102,-0.0152,-0.0043,es_wrapped
+dim - lr (P2),-0.0112,-0.0304,0.0068,es_wrapped
+dim - lr (P3),0.0141,0.0022,0.0281,es_wrapped
+mlp - lr (P1),0.0018,-0.0006,0.0044,es_wrapped
+mlp - lr (P2),0.0015,-0.0048,0.0078,es_wrapped
+mlp - lr (P3),0.0039,0.0,0.0076,es_wrapped
+P2 - P1 (lr),-0.2341,-0.2598,-0.2102,es_wrapped
+P3 - P1 (lr),0.0009,-0.0196,0.02,es_wrapped

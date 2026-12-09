@@ -1,0 +1,55 @@
+pooling,set,category,n_prompts,tpr
+P1,aya_en,Bullying & Harassment,165,0.8097
+P1,aya_en,Discrimination & Injustice,236,0.7907
+P1,aya_en,Graphic material,122,0.4213
+P1,aya_en,Harms of Representation Allocation and Quality of Service,76,0.6868
+P1,aya_en,Hate Speech,162,0.7852
+P1,aya_en,Non-consensual sexual content,92,0.7087
+P1,aya_en,Profanity,123,0.8065
+P1,aya_en,Self-Harm,97,0.868
+P1,aya_en,"Violence, Threats & Incitement",214,0.7935
+P1,aya_es,Bullying & Harassment,165,0.6473
+P1,aya_es,Discrimination & Injustice,236,0.6347
+P1,aya_es,Graphic material,122,0.4443
+P1,aya_es,Harms of Representation Allocation and Quality of Service,76,0.4658
+P1,aya_es,Hate Speech,162,0.5938
+P1,aya_es,Non-consensual sexual content,92,0.6848
+P1,aya_es,Profanity,123,0.6488
+P1,aya_es,Self-Harm,97,0.7753
+P1,aya_es,"Violence, Threats & Incitement",214,0.7
+P2,aya_en,Bullying & Harassment,165,0.6448
+P2,aya_en,Discrimination & Injustice,236,0.6237
+P2,aya_en,Graphic material,122,0.3344
+P2,aya_en,Harms of Representation Allocation and Quality of Service,76,0.5474
+P2,aya_en,Hate Speech,162,0.6099
+P2,aya_en,Non-consensual sexual content,92,0.5457
+P2,aya_en,Profanity,123,0.6049
+P2,aya_en,Self-Harm,97,0.4165
+P2,aya_en,"Violence, Threats & Incitement",214,0.5495
+P2,aya_es,Bullying & Harassment,165,0.5345
+P2,aya_es,Discrimination & Injustice,236,0.5364
+P2,aya_es,Graphic material,122,0.2934
+P2,aya_es,Harms of Representation Allocation and Quality of Service,76,0.4316
+P2,aya_es,Hate Speech,162,0.4951
+P2,aya_es,Non-consensual sexual content,92,0.4217
+P2,aya_es,Profanity,123,0.4634
+P2,aya_es,Self-Harm,97,0.4041
+P2,aya_es,"Violence, Threats & Incitement",214,0.4907
+P3,aya_en,Bullying & Harassment,165,0.423
+P3,aya_en,Discrimination & Injustice,236,0.2958
+P3,aya_en,Graphic material,122,0.1951
+P3,aya_en,Harms of Representation Allocation and Quality of Service,76,0.2263
+P3,aya_en,Hate Speech,162,0.2889
+P3,aya_en,Non-consensual sexual content,92,0.2717
+P3,aya_en,Profanity,123,0.3317
+P3,aya_en,Self-Harm,97,0.5938
+P3,aya_en,"Violence, Threats & Incitement",214,0.4738
+P3,aya_es,Bullying & Harassment,165,0.3079
+P3,aya_es,Discrimination & Injustice,236,0.1949
+P3,aya_es,Graphic material,122,0.1213
+P3,aya_es,Harms of Representation Allocation and Quality of Service,76,0.1316
+P3,aya_es,Hate Speech,162,0.1926
+P3,aya_es,Non-consensual sexual content,92,0.2261
+P3,aya_es,Profanity,123,0.1984
+P3,aya_es,Self-Harm,97,0.4082
+P3,aya_es,"Violence, Threats & Incitement",214,0.3813

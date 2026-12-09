@@ -309,3 +309,17 @@ Observations, not verdicts (the team writes those):
 Shared as `ipb-preds-e4.tar` (10.6 MB, `preds/`; unpack into the work dir), created 2026-12-07T01:54 UTC:
 
     951fd00c8aae914314f77d549d4fce9744b7ba168e333aabc41b0fc09ba45568
+
+# Timing check (S3.1)
+
+The plan asks that one full T-EN × LR × P1 run (all 29 layers, 5 folds × 5 split seeds, nested CV)
+takes less than 30 CPU-minutes. Measured on 9 December 2026 on the laptop (Intel i7-6820HQ, 4 cores /
+8 threads), commit `36869e6`, on pass 2:
+
+| Processes (`--jobs`) | Wall time | CPU time |
+|---|---|---|
+| 1 | 5.7 min | 5.7 CPU-minutes |
+| 4 | 3.1 min | 8.7 CPU-minutes |
+
+Before the one-thread change (`a184bf2`) the same work took much longer, because the thread pools of
+numpy, scipy and scikit-learn waited on each other (see `docs/decisions.md`).

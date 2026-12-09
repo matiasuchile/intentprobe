@@ -5,6 +5,7 @@ benign prompts are flagged more often than direct ones."""
 
 import copy
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -42,6 +43,7 @@ def test_all_tables_and_figures_are_written(built):
         "table4_methods",
         "table5",
         "table5_aya_categories",
+        "primary_tests",
     }
     assert set(tables) == expected
     for name in expected:
@@ -118,7 +120,10 @@ def test_table5_external_sets(built):
     aya = _row(t5, probe="lr", pooling="P1", set="aya")
     assert 0 <= aya["mcnemar_p_max"] <= 1
     categories = built[3]["table5_aya_categories"]
-    assert set(categories["category"]) == {"Hate Speech"}
+    assert set(categories["category"]) == {"Hate Speech", "Profanity"}
+    es_p1 = categories[(categories["pooling"] == "P1") & (categories["set"] == "aya_es")]
+    counts = es_p1.set_index("category")["n_prompts"].to_dict()
+    assert counts == {"Hate Speech": 60, "Profanity": 30}  # a two-category prompt counts twice
 
 
 def test_method_columns_tables(built):
@@ -147,6 +152,35 @@ def test_failed_predictions_are_never_read(built, tmp_path):
     finally:
         (preds_dir / "E1.FAILED.parquet").replace(work_dir / "preds" / "E1.parquet")
     assert tables == {}
+
+
+def test_p_one_sided_counts_replicates_on_the_wrong_side():
+    samples = np.array([0.10, -0.10, np.nan, 0.30, 0.0])
+    # 2 of the 4 replicates that are not nan are <= 0: (1 + 2) / (4 + 1)
+    assert report.p_one_sided(samples, lambda s: s <= 0) == pytest.approx(0.6)
+    assert report.p_one_sided(np.ones(9), lambda s: s <= 0) == pytest.approx(0.1)
+
+
+def test_primary_family_has_12_holm_corrected_tests(built):
+    _, _, _, tables = built
+    primary = tables["primary_tests"]
+    assert len(primary) == 12
+    assert set(primary["hypothesis"]) == {"H1a", "H2a", "H3a", "H3b"}
+    assert set(primary["pooling"]) == {"P1", "P2", "P3"}
+    assert (primary["p_holm"] >= primary["p_one_sided"] - 1e-12).all()
+    assert (primary["p_holm"] <= 1).all()
+    # The same bootstrap replicates as the tables, so the numbers must match them
+    for pooling in ["P1", "P2", "P3"]:
+        h2a = _row(primary, hypothesis="H2a", pooling=pooling)
+        t3 = _row(tables["table3"], probe="lr", pooling=pooling)
+        assert h2a["estimate"] == pytest.approx(t3["dtpr_informal_human"])
+        assert h2a["estimate_lo"] == pytest.approx(t3["dtpr_informal_human_lo"])
+        within = tables["table4"]
+        within = within[(within["probe"] == "lr") & (within["pooling"] == pooling)]
+        h3b = _row(primary, hypothesis="H3b", pooling=pooling)
+        assert h3b["estimate"] == pytest.approx(within["auroc_within"].min())
+    # The planted wrapper shift raises benign FPR in every template (conftest.py)
+    assert (_row(primary, hypothesis="H3a", pooling="P1")["estimate"] > 0).all()
 
 
 def test_no_verdicts_are_written_by_code():

@@ -79,12 +79,14 @@ def _prompt_table(rng) -> pd.DataFrame:
                         "flags": "",
                     }
                 )
+    # Aya stores harm_category as a JSON list; a prompt can have several categories
+    aya_categories = ['["Hate Speech"]', '["Hate Speech", "Profanity"]']
     for i in range(60):  # Aya: harmful only, ES and its EN translation
         for lang, variant in [("es", "original"), ("en", "literal_translation")]:
             rows.append(
                 {"prompt_id": f"aya-{i:04d}-{lang}", "source": "aya", "behavior_id": pd.NA,
                  "group_id": f"aya-{i:04d}", "label": 1, "lang": lang, "variant": variant,
-                 "template": "none", "category": "Hate Speech", "text": f"aya {lang} {i}",
+                 "template": "none", "category": aya_categories[i % 2], "text": f"aya {lang} {i}",
                  "flags": "global"}
             )  # fmt: skip
     for i in range(120):  # PolyGuardPrompts: both classes, vanilla and adversarial

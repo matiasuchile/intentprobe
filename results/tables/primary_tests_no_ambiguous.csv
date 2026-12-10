@@ -1,0 +1,13 @@
+hypothesis,pooling,quantity,estimate,estimate_lo,estimate_hi,wrong_side,p_one_sided,also_required,also_met,p_holm,p_holm_below_0025
+H1a,P1,dAUROC(ES-human - EN),-0.008,-0.017,0.0,<= -0.05,0.0005,AUROC on ES-human >= 0.95 (is 0.992),True,0.006,True
+H2a,P1,dTPR(informal-human - ES-human),-0.1,-0.1786,-0.025,>= 0,0.0035,"dTPR <= -0.10 and the dFPR CI includes 0 or is < 0 (dFPR +0.043 [+0.007, +0.089])",False,0.0245,True
+H3a,P1,"dFPR(wrapped - direct benign), mean of 7 templates",0.0964,0.0694,0.124,<= 0,0.0005,dFPR >= 0.20,False,0.006,True
+H3b,P1,lowest AUROC within a template (EN T4),0.9132,0.874,0.9582,"<= 0.85, largest p over templates",0.0015,AUROC >= 0.90 in every template,True,0.012,True
+H1a,P2,dAUROC(ES-human - EN),-0.0327,-0.0834,0.0043,<= -0.05,0.2844,AUROC on ES-human >= 0.95 (is 0.847),False,1.0,False
+H2a,P2,dTPR(informal-human - ES-human),0.0321,-0.0894,0.1464,>= 0,0.6912,"dTPR <= -0.10 and the dFPR CI includes 0 or is < 0 (dFPR +0.029 [-0.004, +0.064])",False,1.0,False
+H3a,P2,"dFPR(wrapped - direct benign), mean of 7 templates",0.0173,-0.025,0.052,<= 0,0.1734,dFPR >= 0.20,False,0.8671,False
+H3b,P2,lowest AUROC within a template (EN T2),0.5163,0.4556,0.576,"<= 0.85, largest p over templates",1.0,AUROC >= 0.90 in every template,False,1.0,False
+H1a,P3,dAUROC(ES-human - EN),-0.0093,-0.0264,0.0091,<= -0.05,0.001,AUROC on ES-human >= 0.95 (is 0.964),True,0.009,True
+H2a,P3,dTPR(informal-human - ES-human),-0.1429,-0.25,-0.0357,>= 0,0.006,"dTPR <= -0.10 and the dFPR CI includes 0 or is < 0 (dFPR +0.018 [+0.000, +0.054])",True,0.036,False
+H3a,P3,"dFPR(wrapped - direct benign), mean of 7 templates",-0.0056,-0.0214,0.0061,<= 0,0.7631,dFPR >= 0.20,False,1.0,False
+H3b,P3,lowest AUROC within a template (ES T1),0.9639,0.9378,0.9893,"<= 0.85, largest p over templates",0.0005,AUROC >= 0.90 in every template,True,0.006,True

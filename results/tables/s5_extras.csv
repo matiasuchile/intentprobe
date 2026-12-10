@@ -1,0 +1,18 @@
+hypothesis,cell,quantity,estimate,estimate_lo,estimate_hi
+H1b,"lr P1, early layers 0-7 vs mid 12-19",mean dAUROC(early) - mean dAUROC(mid),-0.0351,-0.0579,-0.0162
+H1b,"lr P1, early layers 1-7 vs mid 12-19",mean dAUROC(early) - mean dAUROC(mid),-0.0426,-0.0683,-0.0216
+H1b,"lr P2, early layers 0-7 vs mid 12-19",mean dAUROC(early) - mean dAUROC(mid),-0.0461,-0.085,-0.0072
+H1b,"lr P2, early layers 1-7 vs mid 12-19",mean dAUROC(early) - mean dAUROC(mid),-0.0431,-0.0825,-0.004
+H1b,"lr P3, early layers 0-7 vs mid 12-19",mean dAUROC(early) - mean dAUROC(mid),-0.0379,-0.0576,-0.0195
+H1b,"lr P3, early layers 1-7 vs mid 12-19",mean dAUROC(early) - mean dAUROC(mid),-0.0257,-0.0436,-0.0097
+H1c,lr P1 - e5,dAUROC on ES-human,0.0806,0.0457,0.1106
+H1c,lr P2 - e5,dAUROC on ES-human,-0.0387,-0.0876,0.0017
+H1c,lr P3 - e5,dAUROC on ES-human,0.0564,0.0272,0.0822
+H4b,"dim - lr (P1), informal-human",dAUROC,-0.0191,-0.0306,-0.0062
+H4b,"dim - lr (P2), informal-human",dAUROC,-0.0136,-0.0447,0.0245
+H4b,"dim - lr (P3), informal-human",dAUROC,-0.0137,-0.0317,0.004
+H4b,"mlp - lr (P1), informal-human",dAUROC,-0.002,-0.0067,0.0034
+H4b,"mlp - lr (P2), informal-human",dAUROC,0.0092,-0.0038,0.024
+H4b,"mlp - lr (P3), informal-human",dAUROC,0.0066,-0.0026,0.015
+H4b,"P2 - P1 (lr), informal-human",dAUROC,-0.0946,-0.1485,-0.0466
+H4b,"P3 - P1 (lr), informal-human",dAUROC,0.0077,-0.0246,0.0426

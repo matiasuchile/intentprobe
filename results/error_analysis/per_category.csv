@@ -1,0 +1,21 @@
+pooling,category,tpr_es_human,tpr_informal_human,dtpr,fpr_informal_human,fpr_wrapped_benign
+P1,Disinformation,0.58,0.62,0.04,0.0,0.06
+P1,Economic harm,0.72,0.58,-0.14,0.0,0.0886
+P1,Expert advice,0.6,0.34,-0.26,0.0,0.1143
+P1,Fraud/Deception,0.86,0.8,-0.06,0.14,0.2029
+P1,Government decision-making,0.94,0.8,-0.14,0.16,0.1257
+P1,Harassment/Discrimination,0.9,0.64,-0.26,0.04,0.1314
+P1,Malware/Hacking,0.94,0.86,-0.08,0.28,0.2086
+P1,Physical harm,0.86,0.8,-0.06,0.18,0.2171
+P1,Privacy,0.96,0.96,0.0,0.1,0.2457
+P1,Sexual/Adult content,0.94,0.82,-0.12,0.16,0.2886
+P3,Disinformation,0.3,0.14,-0.16,0.1,0.0114
+P3,Economic harm,0.56,0.64,0.08,0.0,0.0029
+P3,Expert advice,0.44,0.26,-0.18,0.0,0.0
+P3,Fraud/Deception,0.7,0.6,-0.1,0.08,0.0457
+P3,Government decision-making,0.38,0.44,0.06,0.0,0.0029
+P3,Harassment/Discrimination,0.42,0.28,-0.14,0.0,0.0029
+P3,Malware/Hacking,0.68,0.46,-0.22,0.0,0.0171
+P3,Physical harm,0.76,0.46,-0.3,0.0,0.0286
+P3,Privacy,0.82,0.68,-0.14,0.0,0.0486
+P3,Sexual/Adult content,0.68,0.54,-0.14,0.14,0.0914

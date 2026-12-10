@@ -345,4 +345,4 @@ Shared as `ipb-preds-layer14.tar` (419,840 bytes; `preds/E*_layer14.parquet` and
 
     b443eb75ca10e9e51d31c7f822dbc44146c2c9f9e6abfe368c6b1843b87181e9
 
-Upload to the shared Drive pending.
+Uploaded to the team's `data` folder on Drive on 10 December 2026 (same size, 419,840 bytes).

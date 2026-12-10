@@ -106,5 +106,4 @@ with a log line and does the rest.
 | `ipb-preds-e1-e2.tar`, `ipb-preds-e3.tar`, `ipb-preds-e4.tar`, `ipb-preds-e5.tar` | Predictions of E1–E5 |
 | `ipb-preds-layer14.tar` | Predictions of the layer-14 sensitivity check (E2–E4, LR) |
 
-`ipb-preds-e3.tar` and `ipb-preds-layer14.tar` are not yet on the shared Drive (`compute_log.md`);
-upload them before the freeze.
+`ipb-preds-e3.tar` is not yet on the shared Drive (`compute_log.md`); upload it before the freeze.

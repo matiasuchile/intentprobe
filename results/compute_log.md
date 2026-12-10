@@ -323,3 +323,26 @@ takes less than 30 CPU-minutes. Measured on 9 December 2026 on the laptop (Intel
 
 Before the one-thread change (`a184bf2`) the same work took much longer, because the thread pools of
 numpy, scipy and scikit-learn waited on each other (see `docs/decisions.md`).
+
+# Sensitivity at a fixed layer 14 (S5.3)
+
+`python scripts/run_probes.py configs/llama32_3b.yaml --experiment E2_layer14 --jobs 2` (then
+`E3_layer14` and `E4_layer14`), 10 December 2026, commit `b2862d4`, on pass 2. LR trained on English
+direct prompts (T-EN) at layer 14 of 28 instead of the layer chosen by inner CV, P1–P3, 5 folds × 5
+split seeds grouped by behavior. It ran in a Linux VM on the Mac (4 cores, aarch64, Python 3.13.18,
+numpy 2.1.3, pandas 2.3.3, scikit-learn 1.9.1). Each experiment took 11 s (about 3 s per position)
+and wrote 9,000 (E2), 12,000 (E3) and 27,000 (E4) prediction rows to `preds/E*_layer14.parquet`.
+`python scripts/s5_extras.py configs/llama32_3b.yaml --part layer14` then wrote
+`results/tables/primary_tests_layer14.csv` in 74 s.
+
+These runs replace the first layer-14 predictions (9 December, from `configs/sensitivity_layer14.yaml`,
+which is now removed). The two versions match closely: the largest score difference is 0.0022, the
+largest τ difference 0.0005, and only 2 of 48,000 rows (in E4) change side of τ. In the 12 primary
+tests only one estimate changes, in the fourth decimal, and no p_holm changes.
+
+Shared as `ipb-preds-layer14.tar` (419,840 bytes; `preds/E*_layer14.parquet` and
+`logs/E*_layer14.log`; unpack into the work dir), created 2026-12-10T20:45 UTC:
+
+    b443eb75ca10e9e51d31c7f822dbc44146c2c9f9e6abfe368c6b1843b87181e9
+
+Upload to the shared Drive pending.

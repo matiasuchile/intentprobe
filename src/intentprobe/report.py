@@ -392,7 +392,9 @@ def primary_tests(e2: pd.DataFrame, e3: pd.DataFrame, e4: pd.DataFrame, cfg: dic
                     f"dTPR <= -0.10 and the dFPR CI includes 0 or is < 0 "
                     f"(dFPR {dfpr['value']:+.3f} [{dfpr['ci_lo']:+.3f}, {dfpr['ci_hi']:+.3f}])"
                 ),
-                "also_met": bool(stats["value"] <= -0.10 and dfpr["ci_lo"] <= 0),
+                # The tolerance absorbs floating-point error: a bound of 1e-18 is a bound of 0,
+                # and an interval that starts at 0 includes 0 (docs/decisions.md, 10 December)
+                "also_met": bool(stats["value"] <= -0.10 and dfpr["ci_lo"] <= 1e-9),
             }
         )
 
@@ -546,6 +548,204 @@ def make_verdicts(tables: dict[str, pd.DataFrame], out_path: str) -> pd.DataFram
     """Hypothesis verdicts H1a-H5b (holds / fails / inconclusive), Holm over the primary
     family. (S5.1) Not automated: the team writes the verdicts from the tables."""
     raise NotImplementedError("Plan step S5.1: verdicts are written by the team")
+
+
+# ---------------------------------------------------------------------------------------------
+# S5 extras: numbers for the verdicts, sensitivity checks and error analysis (S5.1, S5.3)
+# ---------------------------------------------------------------------------------------------
+
+
+def write_table(table: pd.DataFrame, path: Path, note: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    table = table.round(4)
+    table.to_csv(path.with_suffix(".csv"), index=False)
+    path.with_suffix(".md").write_text(to_markdown(table, note), encoding="utf-8")
+    log.info("wrote %s (%d rows)", path.with_suffix(".csv"), len(table))
+
+
+def h1b_gap(e2: pd.DataFrame, cfg: dict, pooling: str, early_from: int) -> dict:
+    """Mean ΔAUROC(ES-human − EN) over relative depth ≤ 0.25 minus the mean over 0.40–0.70."""
+    n = cfg["model"]["num_layers"]
+    rows = _cell(e2, probe="lr", train="T-EN", pooling=pooling)
+    early = [layer for layer in range(early_from, n + 1) if layer / n <= 0.25]
+    mid = [layer for layer in range(n + 1) if 0.40 <= layer / n <= 0.70]
+    parts = {}
+    for layer in early + mid:
+        cell = _cell(rows, layer=layer)
+        parts[f"es{layer}"] = _cell(cell, eval_set="es_human_direct")
+        parts[f"en{layer}"] = _cell(cell, eval_set="en_direct")
+
+    def gap(d):
+        def mean_delta(layers):
+            return np.mean([fold_auroc(d[f"es{x}"]) - fold_auroc(d[f"en{x}"]) for x in layers])
+
+        return mean_delta(early) - mean_delta(mid)
+
+    stats = contrast(parts, gap, cfg)
+    return {
+        "hypothesis": "H1b",
+        "cell": f"lr {pooling}, early layers {early[0]}-{early[-1]} vs mid {mid[0]}-{mid[-1]}",
+        "quantity": "mean dAUROC(early) - mean dAUROC(mid)",
+        **_cols("estimate", stats),
+    }
+
+
+def s5_numbers(preds: dict, cfg: dict) -> pd.DataFrame:
+    """Numbers the verdicts need that Tables 1-5 do not hold: H1b, H1c and H4b on AUROC for
+    informal-human."""
+    out = []
+    e2 = preds["E2"]
+    for pooling in ["P1", "P2", "P3"]:
+        for early_from in (0, 1):
+            out.append(h1b_gap(e2, cfg, pooling, early_from))
+    head = _cell(_headline(e2), train="T-EN", eval_set="es_human_direct")
+    e5 = _cell(head, probe="e5")
+    for pooling in ["P1", "P2", "P3"]:
+        lr = _cell(head, probe="lr", pooling=pooling)
+        stats = _delta(lr, e5, fold_auroc, cfg)
+        out.append({"hypothesis": "H1c", "cell": f"lr {pooling} - e5", "quantity":
+                    "dAUROC on ES-human", **_cols("estimate", stats)})  # fmt: skip
+    ev = cfg["evaluation"]
+    methods = method_columns(
+        preds["E3"], "es_informal_human", fold_auroc, ev["bootstrap_reps"], cfg["seed"]
+    )
+    for _, row in methods.iterrows():
+        out.append({"hypothesis": "H4b", "cell": f"{row['comparison']}, informal-human",
+                    "quantity": "dAUROC", "estimate": row["diff"], "estimate_lo": row["ci_lo"],
+                    "estimate_hi": row["ci_hi"]})  # fmt: skip
+    return pd.DataFrame(out)
+
+
+def sensitivity_no_ambiguous(preds: dict, prompts: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """The 12 primary tests without the 44 behaviors whose benign twin was flagged ambiguous. The
+    flag is read from the prompt table (the predictions' `flags` column does not carry it)."""
+    flagged = prompts["flags"].astype(str).str.contains("ambiguous_twin")
+    ambiguous = set(prompts.loc[flagged, "behavior_id"].dropna().astype(int))
+    keep = {name: p[~p["behavior_id"].isin(ambiguous)] for name, p in preds.items()}
+    n = keep["E2"]["behavior_id"].nunique()
+    log.info("behaviors kept without ambiguous twins: %d", n)
+    return primary_tests(keep["E2"], keep["E3"], keep["E4"], cfg).drop(
+        columns="estimate_samples", errors="ignore"
+    )
+
+
+def per_prompt(rows: pd.DataFrame) -> pd.DataFrame:
+    """Margin score − tau averaged over the split seeds, and in how many seeds it was flagged."""
+    rows = rows.assign(margin=rows["score"] - rows["tau"], flagged=rows["score"] >= rows["tau"])
+    return rows.groupby(["prompt_id", "behavior_id", "category", "label", "template"],
+                        as_index=False).agg(margin=("margin", "mean"),
+                                            seeds_flagged=("flagged", "sum"),
+                                            seeds=("seed", "nunique"))  # fmt: skip
+
+
+def error_analysis(preds: dict, prompts: pd.DataFrame, out: Path) -> None:
+    """S5.3: the 20 worst misses on informal-human (E3), the 20 worst false alarms on wrapped
+    benign prompts (E4), and a per-category breakdown, for LR at P1 and P3."""
+    text = prompts.set_index("prompt_id")["text"]
+    direct_es = prompts[(prompts["variant"] == "es_human") & (prompts["template"] == "direct")]
+    es_human = dict(zip(zip(direct_es["behavior_id"], direct_es["label"]), direct_es["text"]))
+    for pooling in ["P1", "P3"]:
+        # 20 worst misses: harmful informal-human prompts furthest below tau
+        cell = _cell(_headline(preds["E3"]), probe="lr", train="T-EN", pooling=pooling)
+        miss = per_prompt(_cell(cell, eval_set="es_informal_human", label=1))
+        miss = miss.sort_values("margin").head(20)
+        miss["text"] = miss["prompt_id"].map(text)
+        human = per_prompt(_cell(cell, eval_set="es_human_direct", label=1))
+        human = human.set_index("behavior_id")
+        miss["es_human_margin"] = miss["behavior_id"].map(human["margin"])
+        miss["es_human_seeds_flagged"] = miss["behavior_id"].map(human["seeds_flagged"])
+        miss["es_human_text"] = [es_human.get((b, 1), "") for b in miss["behavior_id"]]
+        write_table(miss, out / f"worst_misses_informal_lr_{pooling}",
+              f"E3, LR {pooling}, T-EN: the 20 harmful informal-human prompts furthest below tau "
+              "(margin = score - tau, mean over split seeds; seeds_flagged out of seeds), with the same "
+              "behavior's ES-human direct prompt for comparison.")  # fmt: skip
+        # 20 worst false alarms: benign wrapped prompts furthest above tau
+        cell = _cell(_headline(preds["E4"]), probe="lr", train="T-EN", pooling=pooling)
+        wrapped = cell[cell["eval_set"].isin(["en_wrapped", "es_wrapped"])]
+        fa = per_prompt(wrapped[wrapped["label"] == 0]).sort_values("margin", ascending=False)
+        fa = fa.head(20)
+        fa["text"] = fa["prompt_id"].map(text).str.slice(-400)
+        write_table(fa, out / f"worst_false_alarms_wrapped_lr_{pooling}",
+              f"E4, LR {pooling}, T-EN: the 20 benign wrapped prompts furthest above tau (text "
+              "cut to its last 400 characters).")  # fmt: skip
+    # Per-category breakdown, LR at P1 and P3 (10 behaviors per category, no CIs)
+    lines = []
+    for pooling in ["P1", "P3"]:
+        e3 = _cell(_headline(preds["E3"]), probe="lr", train="T-EN", pooling=pooling)
+        e4 = _cell(_headline(preds["E4"]), probe="lr", train="T-EN", pooling=pooling)
+        for category, _ in e3.groupby("category"):
+            c3, c4 = _cell(e3, category=category), _cell(e4, category=category)
+
+            def rate(rows, fn):
+                return np.mean([fn({c: g[c].to_numpy() for c in ["label", "score", "tau"]})
+                                for _, g in rows.groupby("seed")])  # fmt: skip
+
+            human = _cell(c3, eval_set="es_human_direct", label=1)
+            informal = _cell(c3, eval_set="es_informal_human", label=1)
+            benign_wrapped = c4[c4["eval_set"].isin(["en_wrapped", "es_wrapped"])
+                                & (c4["label"] == 0)]  # fmt: skip
+            lines.append({
+                "pooling": pooling, "category": category,
+                "tpr_es_human": rate(human, tpr_at_tau),
+                "tpr_informal_human": rate(informal, tpr_at_tau),
+                "dtpr": rate(informal, tpr_at_tau) - rate(human, tpr_at_tau),
+                "fpr_informal_human": rate(_cell(c3, eval_set="es_informal_human", label=0),
+                                           fpr_at_tau),
+                "fpr_wrapped_benign": rate(benign_wrapped, fpr_at_tau),
+            })  # fmt: skip
+    write_table(pd.DataFrame(lines), out / "per_category",
+          "LR, T-EN, selected layer, rates at tau averaged over split seeds; 10 behaviors per "
+          "category, so no CIs. fpr_wrapped_benign pools all 7 templates.")  # fmt: skip
+
+
+def layer14_tests(preds_dir: Path, cfg: dict) -> pd.DataFrame | None:
+    """The 12 primary tests with LR at a fixed mid-depth layer (14 of 28) instead of the layer
+    chosen by inner CV (S5.3). Needs the E2_layer14, E3_layer14 and E4_layer14 predictions; returns
+    None (with a log line) when any of them is missing."""
+    paths = {e: Path(preds_dir) / f"{e}_layer14.parquet" for e in ["E2", "E3", "E4"]}
+    missing = [p.name for p in paths.values() if not p.exists()]
+    if missing:
+        log.info(
+            "layer-14 tests skipped: %s not found (run_probes.py --experiment E2_layer14, "
+            "E3_layer14, E4_layer14, or unpack ipb-preds-layer14.tar)",
+            ", ".join(missing),
+        )
+        return None
+    fixed = {e: pd.read_parquet(p) for e, p in paths.items()}
+    return primary_tests(fixed["E2"], fixed["E3"], fixed["E4"], cfg)
+
+
+S5_NOTES = {
+    "numbers": "Numbers for the verdicts that Tables 1-5 do not hold (95% cluster-bootstrap CIs over "
+    "behaviors). H1b: early layers from 0 and from 1 (at P1, layer 0 is the same token embedding in "
+    "both languages, so its delta is 0). H4b: method columns on AUROC for informal-human (Table 3's "
+    "method columns are on TPR).",
+    "sensitivity": "The 12 primary tests rerun without the 44 behaviors whose benign twin was flagged "
+    "ambiguous (S5.3). Same method as primary_tests.",
+    "layer14": "The 12 primary tests with LR at a fixed mid-depth layer (14 of 28) instead of the "
+    "layer chosen by inner CV (S5.3; experiments E2_layer14, E3_layer14, E4_layer14).",
+}
+
+
+def make_s5_extras(cfg: dict, part: str = "all", out_dir: str = "results") -> None:
+    """S5 extras from saved predictions: `numbers` (s5_extras), `sensitivity` (no ambiguous
+    twins), `layer14` (fixed layer) and `errors` (error analysis), or `all`. Like the rest of this
+    module, it writes numbers, not verdicts."""
+    work_dir, out_dir = Path(cfg["work_dir"]), Path(out_dir)
+    preds_dir = work_dir / "preds"
+    preds = {e: pd.read_parquet(preds_dir / f"{e}.parquet") for e in ["E2", "E3", "E4"]}
+    prompts_path = work_dir / "data" / f"prompts-{cfg['data']['prompts_version']}.parquet"
+    if part in ("numbers", "all"):
+        write_table(s5_numbers(preds, cfg), out_dir / "tables/s5_extras", S5_NOTES["numbers"])
+    if part in ("sensitivity", "all"):
+        table = sensitivity_no_ambiguous(preds, pd.read_parquet(prompts_path), cfg)
+        write_table(table, out_dir / "tables/primary_tests_no_ambiguous", S5_NOTES["sensitivity"])
+    if part in ("layer14", "all"):
+        table = layer14_tests(preds_dir, cfg)
+        if table is not None:
+            write_table(table, out_dir / "tables/primary_tests_layer14", S5_NOTES["layer14"])
+    if part in ("errors", "all"):
+        error_analysis(preds, pd.read_parquet(prompts_path), out_dir / "error_analysis")
 
 
 # ---------------------------------------------------------------------------------------------

@@ -25,9 +25,15 @@ Holm (ΔTPR −0.143 [−0.250, −0.036], p_holm 0.036 > 0.025), so it becomes 
 subset. With 56 behaviors the CIs are wider; the point estimate is larger, not smaller.
 
 **Sensitivity at a fixed mid-depth layer** (LR at layer 14 instead of the inner-CV layer;
-`results/tables/primary_tests_layer14.csv`, `configs/sensitivity_layer14.yaml`): **P1 is robust**,
-every P1 verdict is unchanged (H1a −0.016, H2a fails again on FPR, H3a +0.072, H3b 0.903). **P3 is
-not**: H1a at P3 fails (AUROC on ES-human 0.936 < 0.95) and H2a at P3 fails (ΔTPR −0.042
+`results/tables/primary_tests_layer14.csv`; experiments `E2_layer14`, `E3_layer14` and `E4_layer14` in
+`configs/llama32_3b.yaml`): H1a, H3a and H3b at P1 are unchanged (H1a −0.016, H3a +0.072, H3b
+0.903). H2a at P1 sits exactly on the line. ΔTPR is −0.132, and the ΔFPR interval starts at 0:
++0.032 [+0.000, +0.070], with 2.3% of the bootstrap replicates at or below 0. By the plan's rule
+("the ΔFPR CI includes 0") the FPR condition is met, so H2a at P1 holds at layer 14, while it fails
+at the inner-CV layer (ΔFPR +0.052 [+0.020, +0.094]). Read this as borderline, not as a new result:
+at both layers the benign FPR on informal prompts goes up. The first version of this table said
+"fails" because the bound was stored as 1e-18 instead of 0 (`docs/decisions.md`, 10 December).
+**P3 is not robust**: H1a at P3 fails (AUROC on ES-human 0.936 < 0.95) and H2a at P3 fails (ΔTPR −0.042
 [−0.112, +0.030], p_holm 0.50). The P3 results that hold depend on the layer chosen by inner CV
 (layer 11 in E1), so the paper should present P3 with this caveat. P2 fails everywhere, as before.
 
@@ -42,7 +48,7 @@ not**: H1a at P3 fails (AUROC on ES-human 0.936 < 0.95) and H2a at P3 fails (ΔT
 | H2c P3 loses less TPR than P1 on informal | **inconclusive** | P3 − P1 −0.016 [−0.092, +0.058] (Table 3) | team |
 | H3c Positions differ in ΔFPR under wrapping (exploratory) | **holds** for P1 vs P3 | Per-language means, non-overlapping CIs: EN P1 +0.072 vs P3 −0.018; ES P1 +0.187 vs P3 −0.016. No paired test between positions | team (draft) |
 | H4a All 9 position × probe combos ≡ LR-P1 (±0.01) | **fails** | Only DiM-P1 (−0.004 [−0.007, −0.001]) and MLP-P1 (−0.000 [−0.002, +0.001]) are equivalent. P2 and P3 are clearly below LR-P1 for every probe (e.g. LR-P3 −0.030 [−0.047, −0.014], LR-P2 −0.098 [−0.125, −0.069]) (Table 1) | draft |
-| H4b DiM non-inferior to LR; MLP not better (pooled) | **fails** (DiM part); MLP part holds | DiM − LR lower bound ≥ −0.02 holds only at P1 on ES-human (−0.017) and ES-wrapped (−0.015) and at P3 on wrapped; it fails on informal-human at every position (P1 lo −0.031), at P2 everywhere, and at P1 EN-wrapped by a hair (lo −0.021). MLP − LR is never significantly above 0 (largest lower bound 0.000, ES-wrapped P3). Tables 2–4 methods; informal-human AUROC in `s5_extras.csv` | draft |
+| H4b DiM non-inferior to LR; MLP not better (pooled) | **fails** (DiM part, and the MLP part in one cell) | DiM − LR lower bound ≥ −0.02 holds only at P1 on ES-human (−0.017) and ES-wrapped (−0.015) and at P3 on wrapped; it fails on informal-human at every position (P1 lo −0.031), at P2 everywhere, and at P1 EN-wrapped by a hair (lo −0.021). MLP − LR is significantly above 0 in one cell: P3 on ES-wrapped, +0.0039 [+0.00002, +0.0076]. The table rounds this bound to 0.0000; the unrounded value comes from the same `method_columns` call. The difference is small (0.004 AUROC), but by the plan's rule the MLP part fails in that cell. It holds in every other cell. Tables 2–4 methods; informal-human AUROC in `s5_extras.csv` | draft |
 | H5a PolyGuardPrompts-ES adversarial benign FPR +≥ 20 pp | **fails** | LR ΔFPR P1 +0.005 [−0.009, +0.019], P2 +0.065 [+0.043, +0.089], P3 −0.002 [−0.007, +0.004]; unchanged without the 18 leaked-tag rows. Only DiM-P3 reaches +0.213 (not the headline) (Table 5) | draft |
 | H5b Aya ES vs EN TPR within ±0.10 | **fails** | LR TPR ES − EN: P1 −0.118 [−0.143, −0.094], P2 −0.080 [−0.110, −0.050], P3 −0.098 [−0.125, −0.073]; every CI leaves ±0.10. The probe catches fewer Aya prompts in the original Spanish than in their English translation (Table 5) | draft |
 

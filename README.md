@@ -67,6 +67,8 @@ Every result comes from one command. Run them in order; artifact versions get fi
 | Table 4, Fig. 3 (E4) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E4` | CPU | |
 | Table 5 (E5) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E5` | CPU | |
 | All tables and figures (S5.1–S5.2; verdicts are written by hand) | `python scripts/make_report.py configs/llama32_3b.yaml` | CPU | |
+| Sensitivity at layer 14 (S5.3), predictions | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E2_layer14` (then `E3_layer14`, `E4_layer14`) | CPU | `ipb-preds-layer14.tar`, checksum in [compute_log.md](results/compute_log.md) |
+| S5 extras, sensitivity tables and error analysis (S5.1, S5.3) | `python scripts/s5_extras.py configs/llama32_3b.yaml` | CPU | `results/tables/s5_extras.csv`, `primary_tests_no_ambiguous.csv`, `primary_tests_layer14.csv`, `results/error_analysis/` |
 
 `run_probes.py` takes `--jobs N` to run N split seeds in parallel (N = physical cores, e.g. 4 on
 a laptop). It changes only the speed, not the predictions.

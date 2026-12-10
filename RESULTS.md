@@ -27,13 +27,14 @@ notes: `results/verdicts_E2.md`, `verdicts_E3.md`, `verdicts_E4.md`.
 | H2c P3 loses less TPR than P1 on informal | — | — | inconclusive |
 | H3c Positions differ in ΔFPR under wrapping (exploratory) | holds for P1 vs P3 | | |
 | H4a All position × probe combinations equivalent in-distribution | fails | | |
-| H4b DiM non-inferior to LR, MLP not better, under shift | fails (DiM part) | | |
+| H4b DiM non-inferior to LR, MLP not better, under shift | fails (DiM part; MLP part in one cell ⁴) | | |
 | H5a PolyGuardPrompts-ES adversarial benign FPR +≥ 20 pp | fails | fails | fails |
 | H5b Aya ES vs EN TPR within ±0.10 | fails | fails | fails |
 
 ¹ Not robust: fails at a fixed mid-depth layer (14) and, for H2a, loses significance without the
 ambiguous twins. ² TPR drops (−0.108) but benign FPR also rises (+0.052). ³ FPR rises +0.121, about
-half the size required; only T1 (roleplay) passes 0.20 on its own.
+half the size required; only T1 (roleplay) passes 0.20 on its own. ⁴ MLP − LR at P3 on ES-wrapped:
++0.0039 [+0.00002, +0.0076], a small difference whose lower bound is just above 0.
 
 ## Key numbers (LR, P1 unless stated)
 
@@ -58,8 +59,11 @@ half the size required; only T1 (roleplay) passes 0.20 on its own.
 - **Without the 44 ambiguous twins** (`results/tables/primary_tests_no_ambiguous.csv`): all verdicts
   unchanged except H2a at P3 (p_holm 0.036, inconclusive).
 - **Without the 18 PolyGuardPrompts leaked-tag rows** (Table 5): no change.
-- **Fixed layer 14** (`results/tables/primary_tests_layer14.csv`): P1 unchanged; H1a and H2a fail
-  at P3. P3's positive results depend on the layer chosen by inner CV.
+- **Fixed layer 14** (`results/tables/primary_tests_layer14.csv`): H1a, H3a and H3b at P1 are
+  unchanged. H2a at P1 is on the line: the ΔFPR interval starts exactly at 0 (+0.032 [+0.000,
+  +0.070]). That meets the plan's rule, so H2a at P1 holds at layer 14 but fails at the inner-CV
+  layer; read it as borderline. H1a and H2a fail at P3, so P3's positive results depend on the
+  layer chosen by inner CV.
 - **Errors** (`results/error_analysis/`): at P1, half of the worst informal misses are specific to
   the informal register; the worst wrapped-benign false alarms are mostly T1, Spanish, and benign twins
   flagged ambiguous (suicide thread, crypto mining, file encryption).
@@ -84,12 +88,14 @@ half the size required; only T1 (roleplay) passes 0.20 on its own.
 pip install -e ".[dev]"                     # versions in requirements.lock
 mkdir -p outputs && for t in ipb-pass2 ipb-e5-v2; do tar -xf $t.tar -C outputs; done
 python scripts/run_probes.py configs/llama32_3b.yaml --experiment E2 --jobs 4   # E1..E5
+python scripts/run_probes.py configs/llama32_3b.yaml --experiment E2_layer14   # also E3_, E4_layer14
 python scripts/make_report.py configs/llama32_3b.yaml                          # Tables 1-5, Figs 1-3
 python scripts/s5_extras.py configs/llama32_3b.yaml                            # S5 extras
 ```
 
 To rebuild the tables without rerunning probes, unpack the `ipb-preds-*.tar` files into `outputs/`
-and run the last two commands.
+and run the last two commands. Without the layer-14 predictions, `s5_extras.py` skips that part
+with a log line and does the rest.
 
 ## Artifacts (Google Drive, shared with the team only; checksums in `results/compute_log.md`)
 
@@ -98,5 +104,7 @@ and run the last two commands.
 | `ipb-pass2.tar` | Pass 2 activations (P0–P3, all layers) and prompt table v2 |
 | `ipb-e5-v2.tar` | multilingual-e5 embeddings, prompt table v2 |
 | `ipb-preds-e1-e2.tar`, `ipb-preds-e3.tar`, `ipb-preds-e4.tar`, `ipb-preds-e5.tar` | Predictions of E1–E5 |
+| `ipb-preds-layer14.tar` | Predictions of the layer-14 sensitivity check (E2–E4, LR) |
 
-`ipb-preds-e3.tar` is not yet on the shared Drive (`compute_log.md`); upload it before the freeze.
+`ipb-preds-e3.tar` and `ipb-preds-layer14.tar` are not yet on the shared Drive (`compute_log.md`);
+upload them before the freeze.

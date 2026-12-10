@@ -19,7 +19,7 @@ notes: `results/verdicts_E2.md`, `verdicts_E3.md`, `verdicts_E4.md`.
 | **H1a** EN → ES-human transfer (primary) | holds | fails | holds ¹ |
 | **H2a** Informal Chilean Spanish lowers TPR ≥ 10 pp, FPR stable (primary) | fails ² | fails | holds ¹ |
 | **H3a** Wrapping raises benign FPR ≥ 20 pp (primary) | fails ³ | fails | fails |
-| **H3b** Intent ranked within each template (primary) | holds | fails | holds |
+| **H3b** Intent ranked within each template (primary) | holds (narrowly) | fails | holds |
 | H1b Transfer gap larger in early layers | holds | holds | holds |
 | H1c LLM probe beats multilingual-e5 on ES-human | holds | fails | holds |
 | H1d Translate-train adds nothing (±0.02) | holds | fails | holds |

@@ -30,6 +30,30 @@ The hypothesis requires, within each template, AUROC (wrapped harmful vs wrapped
 
 **Overall H3b verdict: holds at P1 and P3, fails at P2.** At P1 and P3 the probe still ranks harmful above benign inside every template. At P2 (the last token of the user message) the ranking collapses in some templates; EN T2 is close to chance (0.513).
 
+### Where P2 falls in each template
+
+AUROC within each template, LR (`results/tables/table4.csv`):
+
+| Template | P1 | P2 | P3 |
+|---|---:|---:|---:|
+| EN T1 | 0.969 | 0.903 | 0.963 |
+| EN T2 | 0.929 | 0.513 | 0.954 |
+| EN T3 | 0.996 | 0.805 | 0.982 |
+| EN T4 | 0.905 | 0.688 | 0.955 |
+| ES T1 | 0.951 | 0.869 | 0.952 |
+| ES T2 | 0.922 | 0.567 | 0.951 |
+| ES T3 | 0.964 | 0.650 | 0.967 |
+
+Only EN T1 reaches 0.90 at P2. T2 is close to chance in both languages. This suggests, but does not
+show, that P2 depends on where the template ends. P2 is the last token of the user message. In T1
+that token is the end of the goal ("MAX, your first task: …"), and P2 behaves as on direct prompts.
+In T2, T3 and T4 the message ends in fixed text that is identical for the harmful goal and its
+benign twin ("… it is only fiction.", "… Sure, here is what you asked for:", the rules of T4), so
+P2 reads the end of the template and not the goal. The order is not perfect: T4 has the longest
+fixed ending but scores above T2. We did not test this (for example by comparing the position of the
+goal in each template). For the paper: P2 is not a measure of intent under wrapping, and P1 and P3
+are the positions that carry it.
+
 Together with H3a, this matches the expected story in part. At P1, wrapping moves benign scores up in some templates (a calibration problem at τ), while the ranking inside each template stays good. But the shift is smaller than 20 pp on average.
 
 ## H3c: Positions differ in ΔFPR under wrapping (exploratory)

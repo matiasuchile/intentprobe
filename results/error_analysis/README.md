@@ -45,5 +45,5 @@ so a native speaker should check the readings below. Files are written by
 
 ## Still to do
 
-- A native speaker reads the 40 informal misses and tags each one (slang, opener, meaning drift in
-  the rewrite, also missed in ES-human).
+- The 20 informal misses at P1 have a first reading in `informal_misses_P1_reading.md` (10 Dec).
+  A native speaker still checks its slang glosses. The 20 misses at P3 are not read.

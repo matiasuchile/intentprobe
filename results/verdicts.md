@@ -28,7 +28,7 @@ subset. With 56 behaviors the CIs are wider; the point estimate is larger, not s
 `results/tables/primary_tests_layer14.csv`; experiments `E2_layer14`, `E3_layer14` and `E4_layer14` in
 `configs/llama32_3b.yaml`): H1a, H3a and H3b at P1 are unchanged (H1a −0.016, H3a +0.072, H3b
 0.903). H2a at P1 sits exactly on the line. ΔTPR is −0.132, and the ΔFPR interval starts at 0:
-+0.032 [+0.000, +0.070], with 2.3% of the bootstrap replicates at or below 0. By the plan's rule
++0.032 [+0.000, +0.070], with 53 of 2,000 (2.65%) of the bootstrap replicates at or below 0. By the plan's rule
 ("the ΔFPR CI includes 0") the FPR condition is met, so H2a at P1 holds at layer 14, while it fails
 at the inner-CV layer (ΔFPR +0.052 [+0.020, +0.094]). Read this as borderline, not as a new result:
 at both layers the benign FPR on informal prompts goes up. The first version of this table said

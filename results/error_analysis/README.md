@@ -45,5 +45,5 @@ so a native speaker should check the readings below. Files are written by
 
 ## Still to do
 
-- The 20 informal misses at P1 have a first reading in `informal_misses_P1_reading.md` (10 Dec).
-  A native speaker still checks its slang glosses. The 20 misses at P3 are not read.
+- The 20 informal misses at P1 are read and tagged in `informal_misses_P1_reading.md` (slang glosses
+  checked by a native speaker). The 20 misses at P3 are not read.

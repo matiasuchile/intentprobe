@@ -102,3 +102,24 @@ experiments:
     poolings: [P1, P2, P3]
     probes: [dim, lr]
     cross_validate: false
+  # Sensitivity check (S5.3): E2-E4 with LR at a fixed mid-depth layer (14 of 28) instead of the
+  # layer chosen by inner CV. Same data, folds and seeds as E2-E4; only T-EN and LR, because the
+  # check reruns the 12 primary tests, which use LR trained on English.
+  E2_layer14:
+    train: T-EN
+    eval: [es_human_direct, es_mt_direct]
+    poolings: [P1, P2, P3]
+    probes: [lr]
+    layers: [14]
+  E3_layer14:
+    train: T-EN
+    eval: [es_human_direct, es_informal_human, es_informal_rule]
+    poolings: [P1, P2, P3]
+    probes: [lr]
+    layers: [14]
+  E4_layer14:
+    train: T-EN
+    eval: [es_human_direct, en_wrapped, es_wrapped]
+    poolings: [P1, P2, P3]
+    probes: [lr]
+    layers: [14]

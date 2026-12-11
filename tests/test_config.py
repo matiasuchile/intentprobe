@@ -15,7 +15,12 @@ def test_config_pins_what_the_plan_requires():
     assert cfg["chat_template"]["system_prompt"] is None
     assert len(cfg["model"]["revision"]) == 40  # full commit hash, not a branch
     assert cfg["model"]["dtype"] == "float16"
-    assert set(cfg["experiments"]) == {"sanity", "E1", "E2", "E3", "E4", "E5"}
+    main = {"sanity", "E1", "E2", "E3", "E4", "E5"}
+    sensitivity = {"E2_layer14", "E3_layer14", "E4_layer14"}  # S5.3, fixed layer 14
+    assert set(cfg["experiments"]) == main | sensitivity
+    for name in sensitivity:
+        assert cfg["experiments"][name]["layers"] == [14]
+        assert cfg["experiments"][name]["probes"] == ["lr"]
 
 
 def test_cache_dir_keys_model_data_pooling_and_layers():

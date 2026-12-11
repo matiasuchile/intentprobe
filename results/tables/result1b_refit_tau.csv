@@ -1,0 +1,4 @@
+probe,pooling,tpr_es_tau_en,tpr_es_tau_en_lo,tpr_es_tau_en_hi,tpr_es_tau_refit,tpr_es_tau_refit_lo,tpr_es_tau_refit_hi
+lr,P1,0.83,0.768,0.882,0.9,0.838,0.956
+lr,P2,0.39,0.32,0.464,0.536,0.44,0.68
+lr,P3,0.574,0.494,0.656,0.766,0.63,0.888

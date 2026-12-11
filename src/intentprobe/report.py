@@ -76,6 +76,11 @@ def _cols(prefix: str, stats: dict) -> dict:
     return {prefix: stats["value"], f"{prefix}_lo": stats["ci_lo"], f"{prefix}_hi": stats["ci_hi"]}
 
 
+def _h2a_also_met(dtpr, dfpr_ci_lo):
+    """Whether H2a meets its TPR and FPR conditions, allowing numerical tolerance."""
+    return bool(dtpr <= -0.10 and dfpr_ci_lo <= 1e-9)
+
+
 def _cell(preds, **where) -> pd.DataFrame:
     rows = preds
     for column, value in where.items():
@@ -394,7 +399,7 @@ def primary_tests(e2: pd.DataFrame, e3: pd.DataFrame, e4: pd.DataFrame, cfg: dic
                 ),
                 # The tolerance absorbs floating-point error: a bound of 1e-18 is a bound of 0,
                 # and an interval that starts at 0 includes 0 (docs/decisions.md, 10 December)
-                "also_met": bool(stats["value"] <= -0.10 and dfpr["ci_lo"] <= 1e-9),
+                "also_met": _h2a_also_met(stats["value"], dfpr["ci_lo"]),
             }
         )
 

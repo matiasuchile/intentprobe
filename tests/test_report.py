@@ -192,3 +192,11 @@ def test_markdown_table():
     table = pd.DataFrame({"probe": ["lr"], "auroc": [0.98765], "ci": [float("nan")]})
     text = report.to_markdown(table, "A note.")
     assert text == "A note.\n\n| probe | auroc | ci |\n|---|---|---|\n| lr | 0.988 |  |\n"
+
+
+def test_h2a_accepts_floating_point_zero():
+    assert report._h2a_also_met(-0.132, 1.04e-18)
+
+
+def test_h2a_rejects_positive_fpr_lower_bound():
+    assert not report._h2a_also_met(-0.132, 0.002)

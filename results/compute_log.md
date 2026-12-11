@@ -346,3 +346,13 @@ Shared as `ipb-preds-layer14.tar` (419,840 bytes; `preds/E*_layer14.parquet` and
     b443eb75ca10e9e51d31c7f822dbc44146c2c9f9e6abfe368c6b1843b87181e9
 
 Uploaded to the team's `data` folder on Drive on 10 December 2026 (same size, 419,840 bytes).
+
+# Table 2 rerun on a fresh Kaggle CPU session (S5.4)
+
+Table 2 rerun (S5.4), 2026-12-11 04:17 UTC, fresh Kaggle CPU session.
+- Predictions: unpacked copy of ipb-preds-e1-e2.tar (Kaggle unpacks uploads; tar checksum not checked)
+- preds/E2.parquet: 1,062,000 rows, sha256 4b83f00c7783ea85dfcd079f917d1c882f0d5de038e09994cc1b27e78879a928 (not compared with the laptop's file)
+- Code: snapshot of the repo zip downloaded from GitHub on 11 Dec 2026 (no commit hash); `src/`, config and the committed tables are the same in the zips of 11 Dec
+- Python 3.13.18; numpy 2.1.3, pandas 2.3.3, scipy 1.16.3, scikit-learn 1.6.1, pyarrow 23.0.1, pyyaml 6.0.3
+- Note: Kaggle had scikit-learn 1.6.1, not the pinned 1.9.1. Table 2 is built with numpy, pandas and scipy only, so this does not affect it.
+- Result: table2.csv and table2_methods.csv identical to the committed files (byte for byte)

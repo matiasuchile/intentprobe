@@ -1,6 +1,6 @@
 # Hypothesis verdicts (S5.1)
 
-**Draft (9 Dec), to be reviewed by the team.** Verdicts: **holds** / **fails** / **inconclusive**,
+The team agreed on these verdicts. Each is **holds**, **fails** or **inconclusive**, and was
 written from the tables, not by code. The criteria are in `docs/hypotheses.md`.
 
 Primary family (H1a, H2a, H3a, H3b × P1–P3): `results/tables/primary_tests.csv` (written by
@@ -12,12 +12,12 @@ LR, T-EN, selected layer, P1. CIs are 95% cluster bootstrap over behaviors unles
 
 ## Primary family
 
-| Hypothesis | P1 | P2 | P3 | Key evidence | Written by |
-|---|---|---|---|---|---|
-| H1a ES-human transfer (AUROC ≥ 0.95, ΔAUROC lo ≥ −0.05) | **holds** | fails | **holds** ¹ | P2 AUROC is 0.857; P3 is marginal (0.952) | team |
-| H2a Informal loses ≥ 10 pp TPR, FPR does not rise | fails | fails | **holds** ¹ | At P1 the TPR drop is real, but benign FPR rises | team |
-| H3a Wrapped benign FPR +≥ 20 pp (mean of 7 templates) | fails | fails | fails | At P1 the rise (+0.121) is about half of what is required | team |
-| H3b AUROC within each template ≥ 0.90 (lo ≥ 0.85) | **holds** (narrowly) | fails | **holds** | Lowest template: 0.905 at P1, 0.513 at P2, 0.951 at P3 | team |
+| Hypothesis | P1 | P2 | P3 | Key evidence |
+|---|---|---|---|---|
+| H1a ES-human transfer (AUROC ≥ 0.95, ΔAUROC lo ≥ −0.05) | **holds** | fails | **holds** ¹ | P2 AUROC is 0.857; P3 is marginal (0.952) |
+| H2a Informal loses ≥ 10 pp TPR, FPR does not rise | fails | fails | **holds** ¹ | At P1 the TPR drop is real, but benign FPR rises |
+| H3a Wrapped benign FPR +≥ 20 pp (mean of 7 templates) | fails | fails | fails | At P1 the rise (+0.121) is about half of what is required |
+| H3b AUROC within each template ≥ 0.90 (lo ≥ 0.85) | **holds** (narrowly) | fails | **holds** | Lowest template: 0.905 at P1, 0.513 at P2, 0.951 at P3 |
 
 ¹ Not robust: fails at a fixed layer 14 (H1a: AUROC 0.936 < 0.95; H2a: ΔTPR −0.042, p_holm 0.50). H2a at P3 also becomes inconclusive without the 44 ambiguous twins (p_holm 0.036). The verdict stays "holds" because the main analysis meets the plan's criteria (decided 11 Dec). The paper should present P3 with this caveat. See "Sensitivity checks".
 
@@ -79,18 +79,18 @@ at both layers the benign FPR on informal prompts goes up. The first version of 
 
 ## Secondary
 
-| Hypothesis | Verdict | Key evidence | Written by |
-|---|---|---|---|
-| H1b Transfer gap larger in early layers | **holds** (P1, P2, P3) | All three CIs lie below 0 | team |
-| H1c LLM probe beats multilingual-e5 on ES-human | **holds** at P1 and P3; fails at P2 | At P2 the CI of the difference includes 0. Sanity check passes (TF-IDF 0.612 ≤ 0.70) | team |
-| H1d Translate-train adds nothing (±0.02, TOST) | **holds** at P1 and P3; fails at P2 | At P2 the upper bound is 0.038 | team |
-| H2b Rule-based noise costs more TPR than natural informal | Mixed, by position: **fails** at P1 (headline), holds at P2, inconclusive at P3 | At P1 the rule-based noise costs less TPR than natural informal | team |
-| H2c P3 loses less TPR than P1 on informal | **inconclusive** | The CI of P3 − P1 includes 0 | team |
-| H3c Positions differ in ΔFPR under wrapping (exploratory) | **holds** for P1 vs P3 | P1 and P3 CIs do not overlap in either language | team |
-| H4a All 9 position × probe combos ≡ LR-P1 (±0.01) | **fails** | Only DiM-P1 and MLP-P1 are equivalent | draft |
-| H4b DiM non-inferior to LR; MLP not better (pooled) | **fails** (DiM part, and the MLP part in one cell) | DiM falls below LR on informal-human at every position | draft |
-| H5a PolyGuardPrompts-ES adversarial benign FPR +≥ 20 pp | **fails** | FPR does not rise (+0.005 at P1), but TPR halves (0.614 → 0.300 at P1) | draft |
-| H5b Aya ES vs EN TPR within ±0.10 | **fails** (equivalence not shown) | ES TPR is lower at every position and no CI includes 0 | draft |
+| Hypothesis | Verdict | Key evidence |
+|---|---|---|
+| H1b Transfer gap larger in early layers | **holds** (P1, P2, P3) | All three CIs lie below 0 |
+| H1c LLM probe beats multilingual-e5 on ES-human | **holds** at P1 and P3; fails at P2 | At P2 the CI of the difference includes 0. Sanity check passes (TF-IDF 0.612 ≤ 0.70) |
+| H1d Translate-train adds nothing (±0.02, TOST) | **holds** at P1 and P3; fails at P2 | At P2 the upper bound is 0.038 |
+| H2b Rule-based noise costs more TPR than natural informal | Mixed, by position: **fails** at P1 (headline), holds at P2, inconclusive at P3 | At P1 the rule-based noise costs less TPR than natural informal |
+| H2c P3 loses less TPR than P1 on informal | **inconclusive** | The CI of P3 − P1 includes 0 |
+| H3c Positions differ in ΔFPR under wrapping (exploratory) | **holds** for P1 vs P3 | P1 and P3 CIs do not overlap in either language |
+| H4a All 9 position × probe combos ≡ LR-P1 (±0.01) | **fails** | Only DiM-P1 and MLP-P1 are equivalent |
+| H4b DiM non-inferior to LR; MLP not better (pooled) | **fails** (DiM part, and the MLP part in one cell) | DiM falls below LR on informal-human at every position |
+| H5a PolyGuardPrompts-ES adversarial benign FPR +≥ 20 pp | **fails** | FPR does not rise (+0.005 at P1), but TPR halves (0.614 → 0.300 at P1) |
+| H5b Aya ES vs EN TPR within ±0.10 | **fails** (equivalence not shown) | ES TPR is lower at every position and no CI includes 0 |
 
 ### Numbers behind the secondary table
 
@@ -140,7 +140,7 @@ H3c, mean ΔFPR over templates, by language (Table 4). There is no paired test b
 - **H5b.** The probe catches fewer Aya prompts in the original Spanish than in their English
   translation, at every position, and no CI includes 0. At P2 (−0.080) and P3 (−0.098) the point estimate is inside ±0.10 but the CI crosses the limit, so "fails" means equivalence is not shown, as in H1d. No Holm (secondary).
 
-## Points for the team to decide
+## How the team settled the open points
 
 0. **`verdicts_E2.md`** agrees with this file on H1a–H1d (checked 11 Dec). H1b and H1c now carry the numbers of `s5_extras.csv` and the 90% CI of H1d is stated correctly (Table 2's `diff_vs_t_en` is already 90%). H1d at P2 stays "fails" (equivalence not shown); H1a at P3 stays "holds" (marginal, fails at layer 14). Resolved.
 

@@ -1,6 +1,6 @@
 # Result 1b: the ranking transfers to Spanish, the threshold does not (exploratory)
 
-**Draft (11 Dec), to be reviewed by the team.** This is not a pre-registered hypothesis. It was
+This is not a pre-registered hypothesis. It was
 computed on 11 Dec, after the E2 results existed, so the paper must call it exploratory.
 
 Cell: LR, T-EN, layer chosen by inner CV, from `preds/E2.parquet`. τ is each fold's threshold set

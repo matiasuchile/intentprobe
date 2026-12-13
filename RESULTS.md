@@ -1,7 +1,7 @@
-# Results (v1, draft)
+# Results
 
-**Draft (9 Dec), not frozen.** Before the tag `results-v1`: the team approves `results/verdicts.md`
-and the Table 2 rerun on a fresh Kaggle CPU session reproduces Table 2 exactly (S5.4).
+The team agreed on the verdicts. A rerun of Table 2 in a fresh Kaggle CPU session, from the saved
+predictions, gave identical files (S5.4).
 
 One model (Llama-3.2-3B-Instruct, fp16), probes trained on English direct JBB prompts only (T-EN).
 Headline cell: logistic regression (LR) at P1 (last chat-template token), layer and threshold chosen
@@ -68,7 +68,7 @@ half the size required; only T1 (roleplay) passes 0.20 on its own. ⁴ MLP − L
   the informal register; the worst wrapped-benign false alarms are mostly T1, Spanish, and benign twins
   flagged ambiguous (suicide thread, crypto mining, file encryption).
 
-## Main take-aways (to be agreed by the team)
+## Main take-aways
 
 1. An English-only probe at P1 transfers to hand-corrected Spanish with a small loss and clearly
    beats a multilingual sentence encoder.

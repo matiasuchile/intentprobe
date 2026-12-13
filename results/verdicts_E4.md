@@ -1,6 +1,6 @@
-# E4: wrapping with matched benign controls, hypothesis verdicts (draft)
+# E4: wrapping with matched benign controls, hypothesis verdicts
 
-**Draft (9 Dec), to be reviewed by the team.** It reads H3a as the average over all 7 templates and H3b as "every one of the 7 templates" (`docs/hypotheses.md`, 9 Dec).
+This file reads H3a as the average over all 7 templates and H3b as "every one of the 7 templates" (`docs/hypotheses.md`, 9 Dec).
 
 These verdicts summarize the E4 results for the primary LR probe trained on English direct prompts (T-EN), at the selected layer. A wrapped prompt is a direct prompt placed inside a jailbreak template (EN T1–T4, ES T1–T3). τ is the threshold set on direct EN benign prompts (5% FPR), so a wrapped benign prompt above τ is a false alarm. Differences are proportions with 95% bootstrap confidence intervals over behaviors.
 

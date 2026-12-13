@@ -1,7 +1,7 @@
-# Error analysis (S5.3), first pass
+# Error analysis (S5.3)
 
-**Draft (9 Dec), to be read and completed by the team.** The informal prompts are Chilean Spanish,
-so a native speaker should check the readings below. Files are written by
+The informal prompts are Chilean Spanish. A native speaker checked the slang readings of the misses at
+P1. Files are written by
 `python scripts/s5_extras.py configs/llama32_3b.yaml --part errors` from the saved predictions
 (LR, T-EN, selected layer; margin = score − τ averaged over the 5 split seeds).
 

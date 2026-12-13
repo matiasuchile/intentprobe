@@ -1,4 +1,4 @@
-"""Chat rendering, token spans and activation caching (plan S0.3, Stage 2).
+"""Chat rendering, token spans and activation caching (S0.3, Stage 2).
 
 torch / transformers are imported inside functions, so the rest of the package (and the tests)
 works on a CPU machine without them.
@@ -50,7 +50,7 @@ def render_chat(tokenizer, text: str, chat_cfg: dict) -> str:
     `date_string` from the config (Llama 3.x otherwise inserts today's date). The template trims
     the content, so callers must compute spans on `text.strip()`. (S0.3)"""
     if chat_cfg["system_prompt"] is not None:
-        raise ValueError("the plan uses no custom system prompt")
+        raise ValueError("this study uses no custom system prompt")
     return tokenizer.apply_chat_template(
         [{"role": "user", "content": text}],
         add_generation_prompt=True,
@@ -321,7 +321,7 @@ def compare_passes(dir_a: str | Path, dir_b: str | Path, limit: float = 1e-2) ->
     the prompts-<version> folder of a pass.
 
     The difference is the norm of (a - b) over the norm of a, per prompt and layer. fp16 rounding can
-    exceed the plan's `limit` a little. A mix-up of prompts or positions gives values near 1, so a
+    exceed our `limit` a little. A mix-up of prompts or positions gives values near 1, so a
     difference above 0.1 raises."""
     rows = []
     for pooling in ["P0", "P1", "P2", "P3"]:
@@ -364,7 +364,7 @@ def compare_passes(dir_a: str | Path, dir_b: str | Path, limit: float = 1e-2) ->
     table = pd.DataFrame(rows)
     log.info(
         "relative difference between the passes (prompts_over_limit = prompts with any layer above "
-        "%g, the plan's limit):\n%s",
+        "%g, our limit):\n%s",
         limit,
         table.to_string(),
     )

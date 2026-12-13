@@ -1,4 +1,4 @@
-"""Cache hidden states (default) or e5 embeddings for every prompt (plan Stage 2).
+"""Cache hidden states (default) or e5 embeddings for every prompt (Stage 2).
 
 python scripts/extract.py configs/llama32_3b.yaml [--work-dir DIR] [--e5] [--prompts PATH]
 

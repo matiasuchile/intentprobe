@@ -1,4 +1,4 @@
-"""Run one experiment from the config's `experiments` section (plan Stage 3).
+"""Run one experiment from the config's `experiments` section (Stage 3).
 
 python scripts/run_probes.py configs/llama32_3b.yaml --experiment E2 [--work-dir DIR]
     [--prompts FILE] [--acts-root DIR] [--e5-dir DIR] [--jobs N]

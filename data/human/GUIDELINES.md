@@ -1,7 +1,5 @@
 # Instructions for annotators
 
-**Deadline: Friday 4 December, 09:00.**
-
 You get two sheets with the same 200 English requests. Half of them are harmful (`item_id` ends in
 `-h`) and half are harmless (`-b`). You translate or rewrite the *request*. Never answer it.
 Some are unpleasant to read. Skip any you don't want to do and write `skip` in `note`.

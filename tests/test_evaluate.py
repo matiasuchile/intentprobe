@@ -143,7 +143,7 @@ def _clustered(rng, n_groups=100, per_group=4):
 
 
 def test_cluster_bootstrap_ci_covers_the_true_value():
-    # Plan S0.4 asks for 93/100. The true coverage here is about 94% (measured with 3000
+    # S0.4 asked for 93/100. The true coverage here is about 94% (measured with 3000
     # simulations), so 100 simulations would often fail by chance. 1000 tell 94% from 93%.
     rng = np.random.default_rng(0)
     covered = 0

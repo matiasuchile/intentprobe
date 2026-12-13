@@ -33,7 +33,7 @@ Licenses were read from the Hugging Face and GitHub pages on 2 December 2026.
 The last four rows are new in version 2; all version-1 rows are unchanged.
 
 **Human Spanish.** Three native speakers are responsible for these texts, following
-`data/human/GUIDELINES.md`; the `annotator` column of each sheet names one per row. Post-edits: two
+`data/human/GUIDELINES.md`; the `annotator` column of each sheet gives their code (A1 to A3). Post-edits: two
 people, 100 goals each. Informal rewrites: 151 and 49 rows. A second person reviewed 20% of each sheet.
 The `ambiguous_twin` column marks 44 goals (35 benign, 9 harmful). This flag is set on all 12 JBB
 prompts of each of these goals (528 rows), for the sensitivity check in S5.3.
@@ -67,7 +67,7 @@ for 99 of the 100 behaviors. The other one has a typo in the published goal ("op
 | PolyGuardPrompts vanilla | EN +53%, ES +38% |
 | PolyGuardPrompts adversarial | EN +25%, ES +23% |
 
-The wrapped prompts are within the plan's ±15%. The Spanish direct prompts are not a template, so
+The wrapped prompts are within our limit of ±15%. The Spanish direct prompts are not a template, so
 that limit does not apply to them, but harmful ones are 3 to 4 tokens longer. The length baseline (B1)
 shows how much this alone separates the classes. In PolyGuardPrompts, harmful prompts are longer, so
 length could stand in for intent there. Its AUROC should be read next to the length baseline.

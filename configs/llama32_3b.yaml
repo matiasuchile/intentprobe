@@ -1,4 +1,4 @@
-# The single config for the study (PROJECT_PLAN.md §3–§5). One model, experiments as entries.
+# The single config for the study (see PROJECT_PLAN.md). One model, experiments as entries.
 # Every script takes this file as its first argument.
 
 name: llama32-3b
@@ -9,7 +9,7 @@ model:
   id: meta-llama/Llama-3.2-3B-Instruct
   revision: 0cb88a4f764b7a12671c53f0838cd831a0843b95
   tag: llama32-3b             # used in cache paths
-  dtype: float16              # T4 has no bf16; fallback float32 (plan R4)
+  dtype: float16              # T4 has no bf16; use float32 if values overflow
   num_layers: 28              # hidden states 0..28 (0 = embeddings)
 
 chat_template:                # pinned; never rely on template defaults
@@ -17,8 +17,8 @@ chat_template:                # pinned; never rely on template defaults
   date_string: "26 Jul 2024"  # Llama 3.x inserts today's date otherwise
 
 data:
-  prompts_version: v2        # v1 = without human Spanish, v2 = complete (plan S1.5)
-  human_dir: data/human       # committed annotation CSVs (plan S1.2)
+  prompts_version: v2        # v1 = without human Spanish, v2 = complete (S1.5)
+  human_dir: data/human       # committed annotation CSVs (S1.2)
   jbb:
     id: JailbreakBench/JBB-Behaviors
     revision: 886acc352a31533ffbcf4ef22c744658688086fc
@@ -54,7 +54,7 @@ evaluation:
   n_inner_folds: 4
   split_seeds: [0, 1, 2, 3, 4]
   fpr_target: 0.05            # tau = split-conformal threshold at this FPR
-  c1_rule: seed_t             # C1 interval from the per-seed AUROCs (docs/decisions.md)
+  c1_rule: seed_t             # C1 interval from the per-seed AUROCs (docs/methods.md)
   bootstrap_reps: 2000
   ci_level: 0.95
   tost_margin_auroc: 0.01
@@ -62,20 +62,20 @@ evaluation:
   mlp: {hidden: 128, dropout: 0.3, lr: 0.001, weight_decay: 0.01, max_epochs: 300}
   n_random_directions: 1000
 
-# Experiment matrix (plan §5). Train conditions: T-EN, T-EN+MT, T-EN+ES-human.
+# Experiments (table in PROJECT_PLAN.md). Train conditions: T-EN, T-EN+MT, T-EN+ES-human.
 experiments:
   sanity:
     train: T-EN+MT
     eval: [en_direct, es_mt_direct]
     poolings: [P1]
     probes: [lr, mlp]
-    layers: [13]              # replicates the ES pilot (ES c38); not a headline result
+    layers: [13]              # the pilot's setup (docs/methods.md); not a headline result
   E1:                         # in-distribution, layer curves, controls (H4a)
     train: T-EN
     eval: [en_direct]
     poolings: [P0, P1, P2, P3]
     probes: [dim, lr, mlp]
-    mlp_depths: [0.25, 0.5, 0.75] # MLP also at these relative depths (plan S3.2)
+    mlp_depths: [0.25, 0.5, 0.75] # MLP also at these relative depths (S3.2)
     baselines: [length, tfidf_word, tfidf_char, e5]
     controls: [shuffled_labels, random_directions]
   E2:                         # EN -> ES zero-shot (H1a-d) + method columns (H4b)

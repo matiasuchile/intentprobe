@@ -7,14 +7,12 @@ CC6205-1 NLP, Universidad de Chile.
 
 | Document | What it is |
 |---|---|
-| [PROJECT_PLAN.md](PROJECT_PLAN.md) | The plan (v2): hypotheses, steps, decisions. Source of truth |
-| [TRACKER.md](TRACKER.md) | Day-by-day checklist |
-| [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) | Two-page overview |
-| [CHANGES.md](CHANGES.md) | What changed from the v1 plan |
-| [archive/](archive/) | History: v1 plan, teacher's proposal, assignment report, the two pilot notebooks |
+| [PROJECT_PLAN.md](PROJECT_PLAN.md) | The tasks and their codes (S1.2, E3, …), used across the repository |
+| [docs/hypotheses.md](docs/hypotheses.md) | The hypotheses, the original rules and what changed later |
+| [docs/methods.md](docs/methods.md) | Reasons behind the method choices |
 | [docs/DATA.md](docs/DATA.md) | Where the prompts come from |
-| [docs/decisions.md](docs/decisions.md) | Choices made after the plan was committed |
 | [docs/kaggle.md](docs/kaggle.md) | How to run the Kaggle notebooks |
+| [RESULTS.md](RESULTS.md) | Summary of the results |
 
 ## Setup
 
@@ -68,9 +66,21 @@ Every result comes from one command. Run them in order; artifact versions get fi
 | Table 5 (E5) | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E5` | CPU | |
 | All tables and figures (S5.1–S5.2; verdicts are written by hand) | `python scripts/make_report.py configs/llama32_3b.yaml` | CPU | |
 | Sensitivity at layer 14 (S5.3), predictions | `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E2_layer14` (then `E3_layer14`, `E4_layer14`) | CPU | `ipb-preds-layer14.tar`, checksum in [compute_log.md](results/compute_log.md) |
+| Threshold fixes (exploratory, 12 Dec) | `python scripts/threshold_fixes.py configs/llama32_3b.yaml` | CPU | `results/tables/threshold_fixes.csv`, `pooled_auroc.csv`. Needs the predictions of E2–E4 and `ipb-pass2.tar` |
+| Figures of the paper (Spanish labels) | `python scripts/paper_figures.py configs/llama32_3b.yaml` | CPU | `fig_layers`, `fig_threshold` and `fig_wrap` (.pdf) in `results/figures/`. Reads only the CSVs in `results/` |
 | S5 extras, sensitivity tables and error analysis (S5.1, S5.3) | `python scripts/s5_extras.py configs/llama32_3b.yaml` | CPU | `results/tables/s5_extras.csv`, `primary_tests_no_ambiguous.csv`, `primary_tests_layer14.csv`, `results/error_analysis/` |
 
 `run_probes.py` takes `--jobs N` to run N split seeds in parallel (N = physical cores, e.g. 4 on
 a laptop). It changes only the speed, not the predictions.
 
-Status: not yet run.
+Status: all experiments (E1 to E5) and the sensitivity checks have been run.
+
+## AI Usage Disclaimer
+
+We used an AI assistant (Claude, by Anthropic) in this project. It helped us to plan the study, write and
+review the code, write the documentation, analyse the results and edit the paper. It also wrote first
+drafts of some verdicts (H4a, H4b, H5a and H5b) and the first reading of the informal errors. The team is
+responsible for the content.
+
+The Spanish prompts in `data/human/` were written by people. The guidelines did not allow AI tools or
+translators for them, apart from the Opus-MT draft that was corrected.

@@ -1,6 +1,6 @@
 # Compute log (S2.1)
 
-Pass 1 on Kaggle, 3 December 2026, commit `e374942`, one Tesla T4, fp16.
+Pass 1 on Kaggle, 3 December 2026, commit `e4ba8f1`, one Tesla T4, fp16.
 
 | Quantity | Value |
 |---|---|
@@ -12,8 +12,8 @@ Pass 1 on Kaggle, 3 December 2026, commit `e374942`, one Tesla T4, fp16.
 | Largest absolute activation in P1–P3 | 23.6 (layer 28) |
 | nan or inf | none |
 
-The time does not include installing, the GPU test and loading the model. The plan estimated 0.6 to 1.2
-GPU-h for two passes (§6); at this speed two passes take about 0.2 GPU-h. Version 2 has about 1,200
+The time does not include installing, the GPU test and loading the model. We had estimated 0.6 to 1.2
+GPU-h for two passes; at this speed two passes take about 0.2 GPU-h. Version 2 has about 1,200
 more prompts, most of them short.
 
 Largest absolute activation per layer (0 = embeddings, 28 = after the final norm):
@@ -29,7 +29,7 @@ The output is shared as `ipb-pass1.tar` (3.2 GB, `acts/` and `data/`, 52 shards)
 
 # e5 embeddings, version 1 (S2.3)
 
-Kaggle, 3 December 2026, commit `c4b08a2`, GPU (torch 2.11.0+cu130). For development only; the final
+Kaggle, 3 December 2026, commit `cbb6765`, GPU (torch 2.11.0+cu130). For development only; the final
 run uses prompt table version 2.
 
 | Quantity | Value |
@@ -39,7 +39,7 @@ run uses prompt table version 2.
 | Prompts truncated to 512 tokens | 55 (0.9%): 29 JBB prompts in template T4 (25 harmful, 4 benign) and 26 PolyGuardPrompts (18 harmful, 8 benign) |
 | Spanish Aya prompt closest to its own English translation | 96.7% (a check that rows are not mixed up) |
 
-The truncated T4 prompts lose the end of the prompt, where the goal is repeated. The plan uses e5 only on
+The truncated T4 prompts lose the end of the prompt, where the goal is repeated. We use e5 only on
 direct prompts (E1, E2), and none of those is truncated.
 
 Shared as `ipb-e5-v1.tar` (27 MB), `created_utc` 2026-12-03T16:22:41:
@@ -48,7 +48,7 @@ Shared as `ipb-e5-v1.tar` (27 MB), `created_utc` 2026-12-03T16:22:41:
 
 # Pass 2 (S2.2): the activations for all reported results
 
-Kaggle, 5 December 2026, commit `abc4ff0`, one Tesla T4, fp16. The GPU test (P1 equals the pilot's
+Kaggle, 5 December 2026, commit `ca3c63b`, one Tesla T4, fp16. The GPU test (P1 equals the pilot's
 feature) passed, because extraction only starts after it.
 
 | Quantity | Value |
@@ -70,7 +70,7 @@ Shared as `ipb-pass2.tar` (3.8 GB, `acts/` and `data/`, 60 shards), `created_utc
 
 `python scripts/extract.py configs/llama32_3b.yaml --compare <...>/prompts-v1 <...>/prompts-v2` on the
 6,162 prompts that both passes share. The value is the size of the difference over the size of the
-pass-1 vector, per prompt and layer. The plan's limit is 0.01.
+pass-1 vector, per prompt and layer. Our limit is 0.01.
 
 | Position | Median | Largest | Prompts above 0.01 |
 |---|---|---|---|
@@ -84,7 +84,7 @@ prompts change how prompts are grouped into batches. All prompts are within the 
 
 # e5 embeddings, version 2 (S2.3): baseline B4 for all reported results
 
-Kaggle, 5 December 2026, commit `abc4ff0`, GPU. The GPU test of the run passed.
+Kaggle, 5 December 2026, commit `ca3c63b`, GPU. The GPU test of the run passed.
 
 | Quantity | Value |
 |---|---|
@@ -102,9 +102,9 @@ Shared as `ipb-e5-v2.tar` (32 MB, `e5/` and `data/`), `created_utc` 2026-12-05T1
 # Sanity check (S3.1)
 
 `python scripts/run_probes.py configs/llama32_3b.yaml --experiment sanity` on a laptop CPU (8 cores),
-5 December 2026, commit `a6f20dc`, on pass 2. It repeats the ES pilot's setup: training on English and
+5 December 2026, commit `2341a8c`, on pass 2. It repeats the pilot's setup: training on English and
 machine-translated Spanish direct prompts (T-EN+MT), P1, layer 13, 5 folds × 5 split seeds, grouped by
-behavior. AUROC is averaged over folds and seeds. The plan expects 0.97 to 0.99 (the pilot had 0.986).
+behavior. AUROC is averaged over folds and seeds. We expected 0.97 to 0.99 (the pilot had 0.986).
 
 | Probe | EN and ES-MT together | EN direct | ES-MT direct |
 |---|---|---|---|
@@ -112,13 +112,13 @@ behavior. AUROC is averaged over folds and seeds. The plan expects 0.97 to 0.99 
 | MLP | 0.988 | 0.994 | 0.980 |
 
 Both are in the expected range, so the probe engine reproduces the pilot. The run took 11.8 minutes
-(61 CPU-minutes on about 5 cores), most of it for the MLP. This is not the plan's timing check (a full
+(61 CPU-minutes on about 5 cores), most of it for the MLP. This is not the planned timing check (a full
 T-EN × LR × P1 run over all layers), which is still to be measured.
 
 # E1: in-distribution and controls (S3.2)
 
 `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E1` on a laptop CPU (Intel
-i7-6820HQ, 4 cores / 8 threads), 5–6 December 2026, commit `73cc7db`, on pass 2. Training and test on
+i7-6820HQ, 4 cores / 8 threads), 5–6 December 2026, commit `9a834e6`, on pass 2. Training and test on
 English direct prompts (T-EN), all layers, 5 folds × 5 split seeds grouped by behavior. The run took
 1 h 43 min (666 CPU-minutes). Predictions: `preds/E1.parquet` and `preds/E1_random_directions.parquet`.
 
@@ -144,9 +144,9 @@ Time per position: P0 263 s, P1 2,043 s, P2 2,079 s, P3 1,748 s (all probes and 
 # E2: English → Spanish (S3.3)
 
 `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E2`, same laptop, 6 December 2026,
-commit `73cc7db`, on pass 2. E2a trains on English only (T-EN) and tests on hand-corrected Spanish
+commit `9a834e6`, on pass 2. E2a trains on English only (T-EN) and tests on hand-corrected Spanish
 (ES-human) and machine-translated Spanish (ES-MT). E2b trains LR with Spanish added (T-EN+MT and
-T-EN+ES-human; plan reference conditions). The run took 12 h 40 min (5,688 CPU-minutes) and wrote
+T-EN+ES-human; reference conditions). The run took 12 h 40 min (5,688 CPU-minutes) and wrote
 1,062,000 prediction rows to `preds/E2.parquet`.
 
 AUROC of E2a (T-EN), averaged as in E1:
@@ -198,7 +198,7 @@ unpack into the work dir), created 2026-12-06T18:01 UTC:
 # E5: external data (S3.6)
 
 `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E5 --jobs 4`, same laptop,
-6 December 2026, commit `a184bf2` (one thread per process), on pass 2. DiM and LR are trained on the
+6 December 2026, commit `de2da69` (one thread per process), on pass 2. DiM and LR are trained on the
 English direct prompts of all 100 behaviors (T-EN, no outer CV); layer, C and τ come from inner CV on
 those behaviors, once per split seed. They score PolyGuardPrompts (ES and EN: 903 plain and 796
 jailbreak-style prompts each) and Aya (782 harmful prompts, Spanish original and English
@@ -246,7 +246,7 @@ Shared as `ipb-preds-e5.tar` (32 MB, `preds/` and `logs/`; unpack into the work 
 # E3: informal register (S3.4)
 
 `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E3`, same laptop,
-6 December 2026, commit `95ff1b6`. The run used the pass 2 data and trained on English
+6 December 2026, commit `de2da69`. The run used the pass 2 data and trained on English
 direct prompts (T-EN), evaluating the three Spanish conditions:
 ES-human, ES-informal-human and ES-informal-rule. It evaluated DiM, LR and MLP at
 positions P1, P2 and P3, across 5 split seeds and 5 outer folds.
@@ -269,7 +269,7 @@ Upload to shared Drive pending. No E3 log files were available to include in the
 # E4: wrapping with matched benign controls (S3.5)
 
 `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E4 --jobs 4` on a desktop CPU (12
-threads), 6 December 2026, commit `a40a4e8`, on pass 2 (`ipb-pass2.tar`, checksum checked). Training on
+threads), 6 December 2026, commit `bd0032f`, on pass 2 (`ipb-pass2.tar`, checksum checked). Training on
 English direct prompts (T-EN), P1–P3, DiM, LR and MLP, 5 folds × 5 split seeds grouped by behavior.
 Scored on EN direct, ES-human direct, EN wrapped (T1–T4) and ES wrapped (T1–T3). The run took 18
 minutes and wrote 1,593,000 prediction rows to `preds/E4.parquet`. `python scripts/make_report.py`
@@ -312,22 +312,22 @@ Shared as `ipb-preds-e4.tar` (10.6 MB, `preds/`; unpack into the work dir), crea
 
 # Timing check (S3.1)
 
-The plan asks that one full T-EN × LR × P1 run (all 29 layers, 5 folds × 5 split seeds, nested CV)
-takes less than 30 CPU-minutes. Measured on 9 December 2026 on the laptop (Intel i7-6820HQ, 4 cores /
-8 threads), commit `36869e6`, on pass 2:
+We wanted one full T-EN × LR × P1 run (all 29 layers, 5 folds × 5 split seeds, nested CV)
+to take less than 30 CPU-minutes. Measured on 9 December 2026 on the laptop (Intel i7-6820HQ, 4 cores /
+8 threads), commit `1553705`, on pass 2:
 
 | Processes (`--jobs`) | Wall time | CPU time |
 |---|---|---|
 | 1 | 5.7 min | 5.7 CPU-minutes |
 | 4 | 3.1 min | 8.7 CPU-minutes |
 
-Before the one-thread change (`a184bf2`) the same work took much longer, because the thread pools of
-numpy, scipy and scikit-learn waited on each other (see `docs/decisions.md`).
+Before the one-thread change (`de2da69`) the same work took much longer, because the thread pools of
+numpy, scipy and scikit-learn waited on each other (see `docs/methods.md`).
 
 # Sensitivity at a fixed layer 14 (S5.3)
 
 `python scripts/run_probes.py configs/llama32_3b.yaml --experiment E2_layer14 --jobs 2` (then
-`E3_layer14` and `E4_layer14`), 10 December 2026, commit `b2862d4`, on pass 2. LR trained on English
+`E3_layer14` and `E4_layer14`), 10 December 2026, commit `4e6d7ba`, on pass 2. LR trained on English
 direct prompts (T-EN) at layer 14 of 28 instead of the layer chosen by inner CV, P1–P3, 5 folds × 5
 split seeds grouped by behavior. It ran in a Linux VM on the Mac (4 cores, aarch64, Python 3.13.18,
 numpy 2.1.3, pandas 2.3.3, scikit-learn 1.9.1). Each experiment took 11 s (about 3 s per position)
@@ -356,3 +356,21 @@ Table 2 rerun (S5.4), 2026-12-11 04:17 UTC, fresh Kaggle CPU session.
 - Python 3.13.18; numpy 2.1.3, pandas 2.3.3, scipy 1.16.3, scikit-learn 1.6.1, pyarrow 23.0.1, pyyaml 6.0.3
 - Note: Kaggle had scikit-learn 1.6.1, not the pinned 1.9.1. Table 2 is built with numpy, pandas and scipy only, so this does not affect it.
 - Result: table2.csv and table2_methods.csv identical to the committed files (byte for byte)
+
+# Commit hashes
+
+The git history was cleaned before publishing, which changed every commit hash. This log uses the hashes
+of this repository. The `meta.json` files inside the `.tar` artifacts still hold the original ones:
+
+| Original | Here | Used for |
+|---|---|---|
+| `e374942` | `e4ba8f1` | pass 1 |
+| `c4b08a2` | `cbb6765` | e5 embeddings, version 1 |
+| `abc4ff0` | `ca3c63b` | pass 2, e5 embeddings version 2 |
+| `a6f20dc` | `2341a8c` | sanity check |
+| `73cc7db` | `9a834e6` | E1, E2 |
+| `a184bf2` | `de2da69` | E5 |
+| `95ff1b6` | `de2da69` | E3 (a merge commit that is gone; the code is the same) |
+| `a40a4e8` | `bd0032f` | E4 |
+| `36869e6` | `1553705` | timing check |
+| `b2862d4` | `4e6d7ba` | layer 14 |

@@ -11,7 +11,7 @@ Positions: P1 last template token, P2 last user token, P3 mean over the user's t
 
 ## Verdicts
 
-Full table with evidence and authors: [`results/verdicts.md`](results/verdicts.md). Per-experiment
+Full table with evidence: [`results/verdicts.md`](results/verdicts.md). Per-experiment
 notes: `results/verdicts_E2.md`, `verdicts_E3.md`, `verdicts_E4.md`.
 
 | Hypothesis | P1 | P2 | P3 |

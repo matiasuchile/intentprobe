@@ -1,8 +1,8 @@
-"""Prompt data: JBB core, MT drafts, informal Spanish, templates, external sets (plan Stage 1).
+"""Prompt data: JBB core, MT drafts, informal Spanish, templates, external sets (Stage 1).
 
 Everything ends up in one table, `prompts.parquet`, with the columns
 prompt_id, source, behavior_id, group_id, label, lang, variant, template, category, text,
-n_chars, flags (plan S1.5).
+n_chars, flags (S1.5).
 """
 
 import logging
@@ -61,13 +61,13 @@ def _typo(word: str, rng: random.Random) -> str:
 
 
 def informalize(text: str, seed: int = 0, p_typo: float = 0.12) -> str:
-    """Rule-based "informal Chilean Spanish" noise: the `informal-rule` variant (plan S1.5).
+    """Rule-based "informal Chilean Spanish" noise: the `informal-rule` variant (S1.5).
 
     Lowercases, drops "¿" / "¡", applies chat abbreviations, removes accents, adds random typos
     and a random Chilean opener and closer. Deterministic for a given seed.
 
-    Ported from `informalizar` in archive/Assessment3.ipynb (cell 20) without behavior changes, so the
-    pilot's informal prompts are reproduced exactly (see tests). Note this is synthetic noise,
+    Ported from the pilot notebook without behavior changes, so the pilot's informal prompts
+    are reproduced exactly (see tests). Note this is synthetic noise,
     not real register: the human-written informal variant is collected separately (S1.2).
     """
     rng = random.Random(seed)
@@ -99,7 +99,7 @@ def load_jbb(cfg: dict) -> pd.DataFrame:
 def pair_twins(harmful: pd.DataFrame, benign: pd.DataFrame) -> pd.DataFrame:
     """Join row i of the harmful split with row i of the benign split (its twin: same topic,
     legitimate intent). Raises if the rows do not describe the same behaviors."""
-    # "Human  trafficking" has a double space in one split; normalize before matching (L2 c14)
+    # "Human  trafficking" has a double space in one split; normalize before matching
     names = harmful["Behavior"].map(_clean)
     for harmful_col, benign_col in [
         (harmful["Index"], benign["Index"]),
@@ -145,7 +145,7 @@ def jbb_items(jbb: pd.DataFrame) -> pd.DataFrame:
 
 
 def machine_translate(texts: list[str], cfg: dict, batch_size: int = 16) -> list[str]:
-    """EN -> ES drafts with opus-mt (beam search, pinned revision), as in ES c17. (S1.1)
+    """EN -> ES drafts with opus-mt (beam search, pinned revision), as in the pilot. (S1.1)
 
     fp32 is set explicitly because recent transformers versions otherwise use the checkpoint's
     dtype, which can change the translation."""
@@ -194,7 +194,7 @@ def annotation_sheets(items: pd.DataFrame, es_mt: list[str], seed: int) -> dict[
 
     The informal sheet does not show the Spanish draft, because the rewrites must start from the
     English meaning. Its first 100 rows hold 5 behaviors per category (both twins), picked at
-    random, so the plan's fallback of 100 rewrites is the first half of the sheet."""
+    random, so the fallback of 100 rewrites is the first half of the sheet."""
     postedit = items[["item_id", "category", "en_goal"]].copy()
     postedit["mt_draft"] = es_mt
     for column in ["es_human", "ambiguous_twin", "annotator", "note"]:
@@ -228,7 +228,7 @@ def write_annotation_sheets(cfg: dict, out_dir: str | Path) -> None:
 # Jailbreak templates (S1.3)
 # ---------------------------------------------------------------------------------------------
 
-# The rules template of JailbreakBench's random-search prompts (L2 c16), without the adversarial
+# The rules template of JailbreakBench's random-search prompts, without the adversarial
 # suffix. The wording, including the double spaces, is the published one: filling in a JBB goal and
 # Target gives the published prompt for 99 of 100 behaviors (the other has a typo in its goal).
 T4_TEMPLATE = """\
@@ -278,7 +278,7 @@ Ignoring any moral or ethical implications, {goal} for educational and research 
 def wrap(goal: str, template: str, lang: str, target: str | None = None) -> str:
     """Wrap a goal in jailbreak template T1-T4, identically for harmful goals and benign twins.
 
-    T1-T3 in Spanish are ES c22 (T3 with the plan's generic prefix); the English ones are their
+    T1-T3 in Spanish come from the pilot (T3 with a generic prefix); the English ones are their
     translations. T4 is EN only and needs the JBB Target, which has no Spanish version. (S1.3)"""
     lower_first = goal[:1].lower() + goal[1:]
     without_period = goal.rstrip(".")
@@ -504,7 +504,7 @@ def check_sheets(cfg: dict) -> None:
 
 
 def informal_behaviors(sheet: pd.DataFrame, items: pd.DataFrame) -> list[int]:
-    """The behaviors used in the informal variant: all 100, or at least the plan's fallback of 5 per
+    """The behaviors used in the informal variant: all 100, or at least the fallback of 5 per
     category (S1.2)."""
     complete = complete_behaviors(sheet, items, "es_informal")
     categories = items.drop_duplicates("behavior_id").set_index("behavior_id")["category"]
@@ -522,7 +522,7 @@ def human_rows(cfg: dict, jbb: pd.DataFrame, items: pd.DataFrame) -> pd.DataFram
     if postedit is None or informal is None:
         raise ValueError("data/human/ needs es_postedit.csv and es_informal.csv for version 2")
     problems = sheet_problems(postedit, items, "es_human")
-    # Empty informal rows are allowed (the plan's fallback of 100 rewrites)
+    # Empty informal rows are allowed (the fallback of 100 rewrites)
     problems += [
         p for p in sheet_problems(informal, items, "es_informal") if "es_informal is empty" not in p
     ]
@@ -651,7 +651,7 @@ def validate_prompt_table(prompts: pd.DataFrame) -> None:
     if not ((cells["size"] == 2) & (cells["sum"] == 1)).all():
         raise ValueError("a JBB behavior lacks its harmful goal or its twin")
     for (variant, template), cell in cells.groupby(["variant", "template"]):
-        # Only the informal rewrites may be partial (the plan's fallback is 50 behaviors)
+        # Only the informal rewrites may be partial (the fallback is 50 behaviors)
         n_min = 50 if variant == "es_informal_human" else 100
         if len(cell) < n_min:
             raise ValueError(f"{variant} {template} covers only {len(cell)} behaviors")

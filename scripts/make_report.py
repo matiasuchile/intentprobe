@@ -1,4 +1,4 @@
-"""Regenerate all tables and figures from saved predictions (plan Stage 5).
+"""Regenerate all tables and figures from saved predictions (Stage 5).
 
 python scripts/make_report.py configs/llama32_3b.yaml [--work-dir DIR] [--out results]
 """

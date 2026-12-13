@@ -1,7 +1,7 @@
 # Hypothesis verdicts (S5.1)
 
 **Draft (9 Dec), to be reviewed by the team.** Verdicts: **holds** / **fails** / **inconclusive**,
-written from the tables, not by code. The plan's criteria are in `PROJECT_PLAN.md` §2.
+written from the tables, not by code. The criteria are in `docs/hypotheses.md`.
 
 Primary family (H1a, H2a, H3a, H3b × P1–P3): `results/tables/primary_tests.csv` (written by
 `report.primary_tests` through `scripts/make_report.py`). A primary test holds only if its
@@ -72,7 +72,7 @@ subset. With 56 behaviors the CIs are wider; the point estimate is larger, not s
 ("the ΔFPR CI includes 0") the FPR condition is met, so H2a at P1 holds at layer 14, while it fails
 at the inner-CV layer (ΔFPR +0.052 [+0.020, +0.094]). Read this as borderline, not as a new result:
 at both layers the benign FPR on informal prompts goes up. The first version of this table said
-"fails" because the bound was stored as 1e-18 instead of 0 (`docs/decisions.md`, 10 December).
+"fails" because the bound was stored as 1e-18 instead of 0 (`docs/hypotheses.md`, 10 December).
 **P3 is not robust**: H1a at P3 fails (AUROC on ES-human 0.936 < 0.95) and H2a at P3 fails (ΔTPR −0.042
 [−0.112, +0.030], p_holm 0.50). The P3 results that hold (¹) depend on the layer chosen by inner CV
 (layer 11 in E1), so the paper should present P3 with this caveat. H2a at P1 at layer 14 is a borderline cell (its verdict at the headline layer stays "fails"). P2 fails everywhere, as before.
@@ -144,7 +144,7 @@ H3c, mean ΔFPR over templates, by language (Table 4). There is no paired test b
 
 0. **`verdicts_E2.md`** agrees with this file on H1a–H1d (checked 11 Dec). H1b and H1c now carry the numbers of `s5_extras.csv` and the 90% CI of H1d is stated correctly (Table 2's `diff_vs_t_en` is already 90%). H1d at P2 stays "fails" (equivalence not shown); H1a at P3 stays "holds" (marginal, fails at layer 14). Resolved.
 
-1. **H3a/H3b reading over 7 templates** was fixed on 9 Dec after the tables existed (`docs/decisions.md`). The team accepted it. Text for the paper:
+1. **H3a/H3b reading over 7 templates** was fixed on 9 Dec after the tables existed (`docs/hypotheses.md`). The team accepted it. Text for the paper:
 
    > The plan does not say which language H3a and H3b use. E4 has four English templates (T1–T4)
    > and three Spanish ones (T1–T3), and the primary family has one test per hypothesis and

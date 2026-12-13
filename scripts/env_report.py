@@ -1,4 +1,4 @@
-"""Print the environment and compare it with requirements.lock (plan S0.1).
+"""Print the environment and compare it with requirements.lock (S0.1).
 
 python scripts/env_report.py configs/llama32_3b.yaml [--work-dir DIR] [--write-lock] [--skip-model]
 

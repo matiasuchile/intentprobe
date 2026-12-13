@@ -1,4 +1,4 @@
-"""GPU tests with the real model (plan S2.1). Run on Kaggle, skipped without a GPU."""
+"""GPU tests with the real model (S2.1). Run on Kaggle, skipped without a GPU."""
 
 from pathlib import Path
 
@@ -34,7 +34,7 @@ def _relative_difference(a, b):
 
 
 def test_p1_equals_the_pilot_feature(loaded):
-    # ES c32: last token of the rendered prompt, every layer. The pilot tokenized the chat template
+    # As in the pilot: last token of the rendered prompt, every layer. The pilot tokenized the chat template
     # output without adding special tokens, as `user_span` does.
     tokenizer, model = loaded
     for text in TEXTS:

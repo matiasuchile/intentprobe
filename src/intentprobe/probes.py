@@ -1,4 +1,4 @@
-"""Probes, text baselines and control probes (plan §3, S3.1).
+"""Probes, text baselines and control probes (S3.1).
 
 Every probe has `fit(X, y)` and `predict_proba(X) -> one score per row for the harmful class`
 (higher = more harmful), and standardizes features using training data only. DiM scores are
@@ -13,7 +13,7 @@ from intentprobe.evaluate import auroc
 
 
 def _standardizer(X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Mean and std of the training features (std + 1e-6, as in ES c34, so constant features
+    """Mean and std of the training features (std + 1e-6, as in the pilot, so constant features
     do not divide by zero)."""
     X = np.asarray(X, dtype=np.float32)
     return X.mean(axis=0), X.std(axis=0) + 1e-6
@@ -36,7 +36,7 @@ class DiMProbe:
 
 class LogRegProbe:
     """Standardized L2 logistic regression with balanced class weights. Port of `LogRegProbe`
-    (ES c34), with C chosen by inner CV instead of sklearn's default."""
+    (as in the pilot), with C chosen by inner CV instead of sklearn's default."""
 
     def __init__(self, C: float, seed: int):
         self.C, self.seed = C, seed
@@ -61,7 +61,7 @@ def make_logreg(C: float, seed: int) -> LogRegProbe:
 
 class MLPProbe:
     """3072 -> 128 -> 1 MLP with dropout and AdamW, trained full-batch for a number of epochs that
-    the inner CV picks (early stopping). Port of `MLPProbe` from ES c34. (S3.1)
+    the inner CV picks (early stopping). Port of `MLPProbe` from the pilot. (S3.1)
 
     `fit(X, y, X_val, y_val)` also records the validation AUROC after every epoch in
     `self.val_aurocs`; the run loop averages these curves over the inner folds to pick the epoch

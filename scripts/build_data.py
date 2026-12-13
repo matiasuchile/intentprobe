@@ -1,4 +1,4 @@
-"""Build the prompt table (plan Stage 1).
+"""Build the prompt table (Stage 1).
 
 python scripts/build_data.py configs/llama32_3b.yaml [--work-dir DIR] [--sheets-only | --check-sheets]
 """

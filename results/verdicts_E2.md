@@ -62,7 +62,7 @@ The hypothesis predicts that AUROC(T-EN+MT) − AUROC(T-EN) on ES-human lies wit
 | P2 | +0.0192 | [0.0002, 0.0383] | No | Equivalence not shown (see note) |
 | P3 | -0.0022 | [-0.0097, 0.0043] | Yes | Equivalent |
 
-Note for P2: the upper bound of the 90% CI (0.0383) is above 0.02, so equivalence is not shown. The point estimate (+0.019) is inside the margin, so this is a failure to show equivalence and not evidence that translate-train helps. By the plan's rule ("CI leaves ±0.02") the hypothesis fails.
+Note for P2: the upper bound of the 90% CI (0.0383) is above 0.02, so equivalence is not shown. The point estimate (+0.019) is inside the margin, so this is a failure to show equivalence and not evidence that translate-train helps. By the original rule ("CI leaves ±0.02") the hypothesis fails.
 
 Reference condition (not part of H1d): training on EN + ES-human changes AUROC by +0.0045 [-0.0013, 0.0099] at P1, +0.0297 [0.0132, 0.0475] at P2 and -0.0024 [-0.0086, 0.0028] at P3.
 

@@ -1,7 +1,7 @@
 # Results (v1, draft)
 
 **Draft (9 Dec), not frozen.** Before the tag `results-v1`: the team approves `results/verdicts.md`
-and the Table 2 rerun on a fresh Kaggle CPU session reproduces Table 2 exactly (plan S5.4).
+and the Table 2 rerun on a fresh Kaggle CPU session reproduces Table 2 exactly (S5.4).
 
 One model (Llama-3.2-3B-Instruct, fp16), probes trained on English direct JBB prompts only (T-EN).
 Headline cell: logistic regression (LR) at P1 (last chat-template token), layer and threshold chosen
@@ -74,9 +74,11 @@ half the size required; only T1 (roleplay) passes 0.20 on its own. ⁴ MLP − L
    beats a multilingual sentence encoder.
 2. Natural Chilean informal Spanish is a general distribution shift at P1: fewer harmful prompts are
    caught **and** more benign ones are flagged.
-3. Jailbreak templates shift benign scores (a calibration problem, mainly the roleplay template)
-   while intent is still ranked correctly inside each template; the shift is smaller than expected
-   and does not replicate on PolyGuardPrompts.
+3. Jailbreak templates shift benign scores (mainly the roleplay template) while intent is still
+   ranked correctly inside each template; the shift is smaller than expected and does not replicate
+   on PolyGuardPrompts. Corrected on 12 Dec: this is not only a calibration problem. At P1, an own
+   threshold per template removes the extra false alarms but does not bring back the missed harmful
+   prompts (T4: TPR 0.136 to 0.490; `results/tables/threshold_fixes.csv`).
 4. The probe catches fewer natively written Spanish red-team prompts (Aya) than their English
    translations.
 5. P2 (last user token) is the weakest position throughout; P3 is promising but not robust to the

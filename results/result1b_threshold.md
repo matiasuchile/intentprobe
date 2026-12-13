@@ -46,6 +46,13 @@ At P1 a Spanish threshold recovers about half of the lost detections. This is co
 reading that the information is there and the shift is mainly a matter of calibration. It does not
 show that a calibrated threshold would recover everything.
 
+**Correction (12 December).** The "mainly a matter of calibration" reading does not hold at P1. The 0.900
+sets τ on the test prompts of each fold. With τ set on the Spanish benign prompts of the *training*
+behaviors, TPR at P1 goes only from 0.830 to 0.850, at an FPR of 0.044 (`results/tables/threshold_fixes.csv`).
+The English τ already gives about 5% FPR in Spanish, so the harmful scores have moved closer to the
+benign ones. At P3 the new τ recovers more (0.574 to 0.658), but not all. The paper uses these numbers,
+not the 0.900.
+
 ## Figure
 
 `results/figures/fig1b_threshold.pdf`: score − τ for LR P1, EN vs ES-human, by class. Each dot is a
@@ -58,11 +65,3 @@ prompt, averaged over the 5 split seeds; the labels give the per-seed rates from
 - One cell (LR, T-EN, selected layer); the layer-14 and no-ambiguous-twin sensitivity runs were not
   repeated for this quantity.
 - The re-set τ uses about 20 benign prompts per fold, so its FPR is noisy.
-
-## Proposed entry for `docs/decisions.md`
-
-> **11 December 2026. Observation, not a decision: Result 1b (threshold transfer).** For the
-> presentation we added the paired ΔTPR and ΔFPR at the English τ, ES-human minus EN, for E2
-> (`results/tables/result1b_threshold.csv`). It was computed after the E2 results existed and is
-> not one of the plan's hypotheses, so it is reported as exploratory. The re-set Spanish τ
-> (`result1b_refit_tau.csv`) uses Spanish benign test labels and is an illustration only.

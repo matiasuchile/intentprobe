@@ -17,6 +17,7 @@ from intentprobe.evaluate import (
     fold_auroc,
     load_features,
     method_columns,
+    refit_taus,
     run_experiment,
     seed_mean,
     training_mask,
@@ -354,3 +355,24 @@ def test_inner_folds_are_category_balanced_on_training_behaviors():
     for fold in range(4):
         members = [b for b in train_behaviors if inner[b] == fold]
         assert len(members) == 20
+
+
+def test_refit_taus_reproduce_the_english_tau_and_follow_the_template_shift(
+    synthetic_world, synthetic_preds
+):
+    """Same rule as tau, so English direct gives the saved tau. A test prompt in the calibration
+    would have no out-of-fold score (nan), and conformal_tau raises on nan."""
+    cfg, work_dir = synthetic_world
+    e4 = synthetic_preds["E4"]
+    saved = e4[e4["selected"] & (e4["probe"] == "lr") & (e4["pooling"] == "P1")]
+    taus = refit_taus(cfg, saved, work_dir, ["P1"])
+    tau_of = saved.groupby(["seed", "fold"])["tau"].first()
+    own = taus.set_index(["seed", "fold", "variant", "template"])["tau_own"].unstack([2, 3])
+    assert len(own) == 25
+    np.testing.assert_allclose(own[("en", "direct")], tau_of.loc[own.index], atol=1e-5)
+    # T1 moves every prompt up along the planted direction, so it needs a higher threshold
+    assert (own[("en", "T1")] > own[("en", "direct")]).all()
+
+    wrong = saved.assign(tau=saved["tau"] + 0.1)
+    with pytest.raises(RuntimeError, match="not the"):
+        refit_taus(cfg, wrong, work_dir, ["P1"])

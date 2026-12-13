@@ -1,4 +1,4 @@
-"""Splits, metrics, statistics and the cross-validated run loop (plan S0.4, S3.1)."""
+"""Splits, metrics, statistics and the cross-validated run loop (S0.4, S3.1)."""
 
 import hashlib
 import json
@@ -14,7 +14,7 @@ from scipy.stats import binomtest, rankdata
 log = logging.getLogger("intentprobe")
 
 # ---------------------------------------------------------------------------------------------
-# Behavior-grouped splits (ported, adapted to the plan)
+# Behavior-grouped splits (ported from the pilot and adapted)
 # ---------------------------------------------------------------------------------------------
 
 
@@ -23,11 +23,10 @@ def assign_folds(behavior_ids: np.ndarray, categories: np.ndarray, n_folds: int,
 
     Within each category the behaviors are shuffled (rng seeded with `seed`) and dealt to folds
     round-robin, so with 10 behaviors per category and 5 folds every fold gets 2 per category
-    (plan S3.1). Use it again on the training behaviors for the inner CV.
+    (S3.1). Use it again on the training behaviors for the inner CV.
 
-    Origin: both pilots split by behavior with sklearn's StratifiedGroupKFold
-    (archive/notebook_jailbreak_defense.ipynb cell 30, archive/Assessment3.ipynb cell 34); this is the
-    category-balanced version the plan specifies.
+    The pilot notebooks split by behavior with sklearn's StratifiedGroupKFold; this version also
+    balances the categories.
     """
     behavior_ids = np.asarray(behavior_ids)
     categories = np.asarray(categories)
@@ -58,7 +57,7 @@ def fold_masks(prompt_behavior_ids: np.ndarray, fold_of: dict, fold: int):
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     """Wilson score interval for a proportion k/n (95% by default); (nan, nan) when n == 0.
 
-    Ported from `wilson` in archive/Assessment3.ipynb (cell 44).
+    Ported from the pilot notebook.
     """
     if n == 0:
         return (math.nan, math.nan)
@@ -207,7 +206,7 @@ def mcnemar(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def fold_auroc(rows: dict) -> float:
-    """AUROC inside each outer fold, averaged over the folds (docs/decisions.md: each fold has its
+    """AUROC inside each outer fold, averaged over the folds (docs/methods.md: each fold has its
     own probe, so scores of different folds are not on the same scale). `rows` maps column names
     to arrays, as `seed_mean` and `cluster_bootstrap` pass them."""
     values = [
@@ -228,7 +227,7 @@ def fpr_at_tau(rows: dict) -> float:
 
 
 # ---------------------------------------------------------------------------------------------
-# Evaluation sets and training conditions (plan §2, §5)
+# Evaluation sets and training conditions (see PROJECT_PLAN.md)
 # ---------------------------------------------------------------------------------------------
 
 
@@ -254,7 +253,7 @@ EVAL_SETS = {
     "aya_en": lambda p: (p["source"] == "aya") & (p["lang"] == "en"),
 }
 
-# The only allowed training data (plan §3 "Training conditions"): English direct prompts, plus
+# The only allowed training data (docs/methods.md): English direct prompts, plus
 # Spanish direct prompts in the two reference conditions. Never wrapped or informal prompts.
 TRAIN_CONDITIONS = {
     "T-EN": {"en"},
@@ -732,17 +731,93 @@ def _prediction_rows(base: pd.DataFrame, kind: str, results: list[dict], labels)
     ]
 
 
+def refit_taus(
+    cfg: dict, reference: pd.DataFrame, work_dir: str | Path, poolings: list[str]
+) -> pd.DataFrame:
+    """One extra threshold per fold and prompt condition (variant x template): the same
+    split-conformal rule as tau, but on the benign prompts of that condition instead of English.
+    It answers: does re-setting the threshold bring back the lost detections? Exploratory, not
+    one of the hypotheses (docs/methods.md).
+
+    Only the training behaviors are used, so no test prompt takes part: the inner-CV probes (LR,
+    English direct) score the benign prompts of the inner fold they did not see. `reference` holds
+    saved LR / T-EN predictions at the selected layer (E4); the layer and C of each fold come from
+    them. The English tau is recomputed as a check and must equal the saved one.
+
+    Returns pooling, seed, fold, variant, template, tau_own."""
+    ev = cfg["evaluation"]
+    work_dir = Path(work_dir)
+    prompts = pd.read_parquet(
+        work_dir / "data" / f"prompts-{cfg['data']['prompts_version']}.parquet"
+    )
+    prompts = prompts[prompts["source"] == "jbb"].reset_index(drop=True)
+    behaviors = prompts.drop_duplicates("behavior_id")
+    behavior, y = prompts["behavior_id"].to_numpy(), prompts["label"].to_numpy()
+    english = training_mask(prompts, "T-EN")
+    conditions = {k: rows.index for k, rows in prompts.groupby(["variant", "template"])}
+
+    out = []
+    for pooling in poolings:
+        X = load_features(cfg, pooling, prompts, work_dir, work_dir / "e5")
+        for split_seed in ev["split_seeds"]:
+            for fold, train_behaviors, _ in _outer_splits(
+                prompts, behaviors, cfg, split_seed, True
+            ):
+                saved = reference[
+                    (reference["pooling"] == pooling)
+                    & (reference["seed"] == split_seed)
+                    & (reference["fold"] == fold)
+                ].iloc[0]
+                train_b = behaviors[behaviors["behavior_id"].isin(train_behaviors)]
+                inner_of = assign_folds(
+                    train_b["behavior_id"].to_numpy(),
+                    train_b["category"].to_numpy(),
+                    ev["n_inner_folds"],
+                    split_seed,
+                )
+                inner_fold = np.array([inner_of.get(b, -1) for b in behavior])  # -1 = test
+                features = X[:, int(saved["layer"])]
+                oof = np.full(len(prompts), np.nan)  # stays nan for the test behaviors
+                for k in range(ev["n_inner_folds"]):
+                    fit = english & (inner_fold != k) & (inner_fold >= 0)
+                    held_out = inner_fold == k
+                    probe = make_probe("lr", float(saved["hyper"]), cfg, split_seed)
+                    oof[held_out] = probe.fit(features[fit], y[fit]).predict_proba(
+                        features[held_out]
+                    )
+                benign = (y == 0) & (inner_fold >= 0)
+                tau_en = conformal_tau(oof[benign & english], alpha=ev["fpr_target"])
+                if not math.isclose(tau_en, saved["tau"], abs_tol=1e-5):
+                    raise RuntimeError(
+                        f"{pooling} seed {split_seed} fold {fold}: English tau {tau_en} is not the "
+                        f"saved {saved['tau']}; the inputs are not those of the saved run"
+                    )
+                for (variant, template), rows in conditions.items():
+                    scores = oof[rows][benign[rows]]
+                    out.append(
+                        {
+                            "pooling": pooling,
+                            "seed": split_seed,
+                            "fold": fold,
+                            "variant": variant,
+                            "template": template,
+                            "tau_own": conformal_tau(scores, alpha=ev["fpr_target"]),
+                        }
+                    )
+    return pd.DataFrame(out)
+
+
 def c1_interval(
     rows: pd.DataFrame, samples: np.ndarray, level: float, rule: str = "plan"
 ) -> tuple[float, float]:
     """Interval for the shuffled-label AUROC (control C1).
 
-    - "plan": percentile CI of the behavior bootstrap (plan §2, the pre-registered rule).
+    - "plan": percentile CI of the behavior bootstrap (the original rule, docs/hypotheses.md).
     - "seed_spread": normal interval around the seed mean with
       se = sqrt(bootstrap variance + variance of the per-seed AUROCs / number of seeds).
       Each split seed shuffles the labels anew, so the per-seed spread carries the randomness
       of training on shuffled labels. Needs at least 2 split seeds.
-    - "seed_t" (the team's choice, docs/decisions.md): t interval from the per-seed AUROCs
+    - "seed_t" (the team's choice, docs/methods.md): t interval from the per-seed AUROCs
       alone, mean +- t(n-1) * sd / sqrt(n). Every seed reshuffles, retrains and rescores, so the
       per-seed AUROCs are independent draws of C1 when nothing is wrong. Needs at least 3 seeds.
       `samples` is not used."""
@@ -783,12 +858,12 @@ def check_validity_gate(
     seed: int,
     c1_rule: str = "plan",
 ) -> None:
-    """Pipeline checks that block reporting (plan §2 "Validity gate"). Raises RuntimeError if:
+    """Pipeline checks that block reporting (docs/hypotheses.md). Raises RuntimeError if:
 
     - C1: the interval of the shuffled-label probe's AUROC on EN direct (selected layer) lies
       entirely above 0.5, for any pooling. Leakage can only raise this AUROC, so an interval
-      below 0.5 is not a failure (one-sided, docs/decisions.md). The config sets
-      `c1_rule: seed_t`, the team's choice: the plan's bootstrap interval ("plan", the default of
+      below 0.5 is not a failure (one-sided, docs/methods.md). The config sets
+      `c1_rule: seed_t`, the team's choice: the original bootstrap interval ("plan", the default of
       this function) misses the randomness of training on shuffled labels;
     - C2: the DiM probe's AUROC on EN direct (selected layer, averaged like every AUROC) does not
       exceed the average 99th percentile of the random directions, for P1-P3. P0 is itself a

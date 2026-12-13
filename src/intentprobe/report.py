@@ -24,6 +24,7 @@ from intentprobe.evaluate import (
     mcnemar,
     method_columns,
     percentile_ci,
+    refit_taus,
     seed_mean,
     tpr_at_tau,
 )
@@ -325,12 +326,12 @@ def aya_by_category(e5: pd.DataFrame, cfg: dict) -> pd.DataFrame:
 # Primary family and Holm (S5.1)
 # ---------------------------------------------------------------------------------------------
 
-HOLM_ALPHA = 0.025  # one-sided level that matches the plan's two-sided 95% intervals
+HOLM_ALPHA = 0.025  # one-sided level that matches our two-sided 95% intervals
 
 
 def p_one_sided(samples: np.ndarray, wrong_side) -> float:
     """(1 + replicates on the wrong side of the threshold) / (B + 1), over the replicates that
-    are not nan (docs/decisions.md, "P-values for Holm")."""
+    are not nan (docs/methods.md, "P-values of the primary tests")."""
     samples = samples[~np.isnan(samples)]
     return float((1 + np.sum(wrong_side(samples))) / (len(samples) + 1))
 
@@ -351,13 +352,13 @@ def _wrapped_parts(cell: pd.DataFrame) -> dict:
 
 
 def primary_tests(e2: pd.DataFrame, e3: pd.DataFrame, e4: pd.DataFrame, cfg: dict) -> pd.DataFrame:
-    """The primary family of plan §2: H1a, H2a, H3a and H3b at P1, P2 and P3 (12 tests), for the
+    """The primary family (docs/hypotheses.md): H1a, H2a, H3a and H3b at P1, P2 and P3 (12 tests), for the
     headline configuration (LR, T-EN, selected layer). Each test gets a one-sided bootstrap
     p-value (the replicates are the same as those of the table CIs), then Holm over all 12.
 
     `p_holm < 0.025` is only the statistical part. Each hypothesis also has a condition on its
     point estimate (`also_required`, `also_met`). H3a and H3b use all 7 templates, each against
-    the direct prompts of its own language (docs/decisions.md). This writes numbers, not
+    the direct prompts of its own language (docs/hypotheses.md). This writes numbers, not
     verdicts."""
     out = []
     for pooling in POSITIONS:
@@ -398,7 +399,7 @@ def primary_tests(e2: pd.DataFrame, e3: pd.DataFrame, e4: pd.DataFrame, cfg: dic
                     f"(dFPR {dfpr['value']:+.3f} [{dfpr['ci_lo']:+.3f}, {dfpr['ci_hi']:+.3f}])"
                 ),
                 # The tolerance absorbs floating-point error: a bound of 1e-18 is a bound of 0,
-                # and an interval that starts at 0 includes 0 (docs/decisions.md, 10 December)
+                # and an interval that starts at 0 includes 0 (docs/hypotheses.md)
                 "also_met": _h2a_also_met(stats["value"], dfpr["ci_lo"]),
             }
         )
@@ -552,7 +553,7 @@ def to_markdown(table: pd.DataFrame, note: str = "") -> str:
 def make_verdicts(tables: dict[str, pd.DataFrame], out_path: str) -> pd.DataFrame:
     """Hypothesis verdicts H1a-H5b (holds / fails / inconclusive), Holm over the primary
     family. (S5.1) Not automated: the team writes the verdicts from the tables."""
-    raise NotImplementedError("Plan step S5.1: verdicts are written by the team")
+    raise NotImplementedError("Step S5.1: verdicts are written by the team")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -753,6 +754,87 @@ def make_s5_extras(cfg: dict, part: str = "all", out_dir: str = "results") -> No
         error_analysis(preds, pd.read_parquet(prompts_path), out_dir / "error_analysis")
 
 
+THRESHOLD_FIXES_NOTE = (
+    "Exploratory (12 December, after the results). LR, selected layer. Can the detections lost at "
+    "the English tau be recovered? fix = own tau: tau is re-set with the same 5% rule on the benign "
+    "prompts of that condition, training behaviors only. fix = T-EN+...: Spanish is added to the "
+    "training data and tau stays English. tpr / fpr = rates with the English tau and T-EN, "
+    "*_fix = rates after the fix, dtpr = tpr_fix - tpr, paired by behavior. 95% cluster-bootstrap CIs."
+)
+POOLED_NOTE = (
+    "E4, LR, T-EN, selected layer: AUROC over all templates of one language together, as a filter "
+    "that does not know the template sees them (Table 4 has the AUROC within each template). "
+    "Exploratory. 95% cluster-bootstrap CIs."
+)
+
+
+def threshold_fixes(preds: dict, taus: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """TPR and FPR before and after two ways to recover lost detections: an own threshold per
+    condition (`taus`, from evaluate.refit_taus), and Spanish in the training data (E2b)."""
+
+    def line(before, after, **names):
+        row = dict(names)
+        for part, metric, rate in [(_harmful, tpr_at_tau, "tpr"), (_benign, fpr_at_tau, "fpr")]:
+            row |= _cols(rate, _one(part(before), metric, cfg))
+            row |= _cols(f"{rate}_fix", _one(part(after), metric, cfg))
+            row |= _cols(f"d{rate}", _delta(part(after), part(before), metric, cfg))
+        return row
+
+    keys = ["pooling", "seed", "fold", "variant", "template"]
+    e2, e3, e4 = (_cell(_headline(preds[e]), probe="lr") for e in ["E2", "E3", "E4"])
+    direct = [
+        _cell(e4, eval_set="en_direct"),
+        _cell(e4, eval_set="es_human_direct"),
+        _cell(e2, eval_set="es_mt_direct", train="T-EN"),
+        _cell(e3, eval_set="es_informal_human"),
+        _cell(e3, eval_set="es_informal_rule"),
+    ]
+    wrapped = [_cell(e4, eval_set=s) for s in ["en_wrapped", "es_wrapped"]]
+    rows = pd.concat([*direct, *wrapped], ignore_index=True).merge(taus, on=keys)
+    out = []
+    for (pooling, variant, template), cell in rows.groupby(["pooling", "variant", "template"]):
+        after = cell.assign(tau=cell["tau_own"])
+        out.append(
+            line(cell, after, fix="own tau", pooling=pooling, variant=variant, template=template)
+        )
+    for pooling in POSITIONS:
+        cell = _cell(e2, eval_set="es_human_direct", pooling=pooling)
+        for train in ["T-EN+MT", "T-EN+ES-human"]:
+            before, after = _cell(cell, train="T-EN"), _cell(cell, train=train)
+            out.append(
+                line(before, after, fix=train, pooling=pooling, variant="es_human",
+                     template="direct")
+            )  # fmt: skip
+    return pd.DataFrame(out)
+
+
+def pooled_auroc(e4: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """AUROC over all templates of one language together, per position (LR)."""
+    rows = _cell(_headline(e4), probe="lr", train="T-EN")
+    return pd.DataFrame(
+        [
+            {"pooling": pooling, "set": s}
+            | _cols("auroc", _one(_cell(rows, pooling=pooling, eval_set=s), fold_auroc, cfg))
+            for pooling in POSITIONS
+            for s in ["en_wrapped", "es_wrapped"]
+        ]
+    )
+
+
+def make_threshold_fixes(cfg: dict, work_dir: str, out_dir: str = "results") -> None:
+    """Writes tables/threshold_fixes and tables/pooled_auroc. Needs the predictions of E2-E4 and
+    the P1 and P3 activations (to score the benign prompts of the training behaviors)."""
+    preds = {
+        e: pd.read_parquet(Path(work_dir) / "preds" / f"{e}.parquet") for e in ["E2", "E3", "E4"]
+    }
+    reference = _cell(_headline(preds["E4"]), probe="lr", train="T-EN")
+    taus = refit_taus(cfg, reference, work_dir, ["P1", "P3"])
+    taus.to_parquet(Path(work_dir) / "preds" / "refit_taus.parquet", index=False)
+    tables = Path(out_dir) / "tables"
+    write_table(threshold_fixes(preds, taus, cfg), tables / "threshold_fixes", THRESHOLD_FIXES_NOTE)
+    write_table(pooled_auroc(preds["E4"], cfg), tables / "pooled_auroc", POOLED_NOTE)
+
+
 # ---------------------------------------------------------------------------------------------
 # Figures 1-3 (S5.2)
 # ---------------------------------------------------------------------------------------------
@@ -906,3 +988,127 @@ def make_figures(preds_dir: str, out_dir: str, cfg: dict) -> None:
             continue
         data = make(pd.read_parquet(source), out_dir / f"{name}.pdf")
         data.round(4).to_csv(out_dir / f"{name}.csv", index=False)
+
+
+# ---------------------------------------------------------------------------------------------
+# Figures of the paper (Spanish labels). Drawn from the CSVs in results/, without predictions.
+# ---------------------------------------------------------------------------------------------
+
+LANG_COLORS = {"en": "#7b3fa0", "es": "#d55e00"}
+LINE_STYLES = {"P1": "-", "P2": "--", "P3": ":"}  # readable in black and white too
+FPR_TARGET = 0.05
+
+
+def paper_layers(curve: pd.DataFrame, gap: pd.DataFrame, path: Path) -> None:
+    """AUROC on EN direct (a) and its change from EN to ES-human (b), by relative depth."""
+    import matplotlib.pyplot as plt
+
+    fig, (left, right) = plt.subplots(1, 2, figsize=(6.3, 2.1), layout="constrained")
+    control = curve[(curve["probe"] == "lr_shuffled") & curve["pooling"].isin(POSITIONS)]
+    band = control.groupby("depth")["auroc"].agg(["min", "max"])
+    left.fill_between(band.index, band["min"], band["max"], color="#cccccc", linewidth=0)
+    left.text(0.5, 0.41, "etiquetas mezcladas", ha="center", fontsize=7, color="#555555")
+    for pooling in POSITIONS:
+        style = {"color": COLORS[pooling], "linestyle": LINE_STYLES[pooling], "linewidth": 1.5}
+        line = curve[(curve["probe"] == "lr") & (curve["pooling"] == pooling)]
+        left.plot(line["depth"], line["auroc"], label=pooling, **style)
+        line = gap[gap["pooling"] == pooling]
+        right.fill_between(line["depth"], line["delta_lo"], line["delta_hi"],
+                           color=COLORS[pooling], alpha=0.15, linewidth=0)  # fmt: skip
+        right.plot(line["depth"], line["delta"], **style)
+    left.axhline(0.5, color="#999999", linewidth=0.7)
+    right.axhline(0, color="#999999", linewidth=0.7)
+    left.set_ylim(0.38, 1.02)
+    left.legend(frameon=False, ncol=3, loc="lower right", bbox_to_anchor=(1, 0.2))
+    _style(left, "Profundidad relativa (capa / 28)", "AUROC")
+    _style(right, "Profundidad relativa (capa / 28)", "Cambio de AUROC")
+    left.set_title("(a) Inglés directo", loc="left")
+    right.set_title("(b) ES-human menos inglés", loc="left")
+    _save(fig, path)
+    plt.close(fig)
+
+
+def paper_threshold(rates: pd.DataFrame, path: Path) -> None:
+    """TPR and FPR at the English tau, EN vs ES-human, LR at P1-P3 (95% CIs)."""
+    import matplotlib.pyplot as plt
+
+    rows = rates[rates["probe"] == "lr"].set_index("pooling").loc[POSITIONS]
+    fig, axes = plt.subplots(1, 2, figsize=(3.05, 2.1), layout="constrained")
+    for ax, metric, title in zip(axes, ["tpr", "fpr"], ["Dañinos (TPR)", "Benignos (FPR)"]):
+        for shift, lang, column, marker, name in [
+            (-0.13, "en", "en", "o", "Inglés"),
+            (0.13, "es", "es_human", "s", "ES-human"),
+        ]:
+            value = rows[f"{metric}_{column}"]
+            error = [value - rows[f"{metric}_{column}_lo"], rows[f"{metric}_{column}_hi"] - value]
+            ax.errorbar(np.arange(3) + shift, value, yerr=error, fmt=marker, markersize=4,
+                        linewidth=1.2, color=LANG_COLORS[lang], label=name)  # fmt: skip
+        ax.set_xticks(range(3), POSITIONS)
+        ax.set_xlim(-0.5, 2.5)
+        _style(ax, "", "")
+        ax.set_title(title, loc="left")
+    axes[0].set_ylabel("Proporción sobre τ")
+    axes[0].set_ylim(0, 1.03)
+    axes[1].set_ylim(0, 0.2)
+    axes[1].axhline(FPR_TARGET, color="#555555", linewidth=0.8, linestyle="--")
+    fig.legend(*axes[0].get_legend_handles_labels(), frameon=False, ncol=2,
+               loc="outside lower center")  # fmt: skip
+    _save(fig, path)
+    plt.close(fig)
+
+
+def paper_wrapping(shares: pd.DataFrame, path: Path) -> None:
+    """Share of prompts above the English tau without (open) and with (filled) each template, LR P1."""
+    import matplotlib.pyplot as plt
+
+    panels = [f"EN T{i}" for i in (1, 2, 3, 4)] + [f"ES T{i}" for i in (1, 2, 3)]
+    x = [0, 1, 2, 3, 4.6, 5.6, 6.6]  # a gap between the languages
+    share = shares.set_index(["label", "kind", "panel"])["flagged_share"]
+    fig, axes = plt.subplots(1, 2, figsize=(6.3, 2.0), sharey=True, layout="constrained")
+    for ax, label, title in zip(
+        axes, ["harmful", "benign"], ["(a) Prompts dañinos", "(b) Gemelos benignos"]
+    ):
+        for position, panel in zip(x, panels):
+            color = LANG_COLORS[panel[:2].lower()]
+            direct, wrapped = share[label, "direct", panel], share[label, "wrapped", panel]
+            ax.plot([position] * 2, [direct, wrapped], color=color, linewidth=1, alpha=0.6)
+            ax.plot(position, wrapped, "o", color=color, markersize=5)
+            ax.plot(position, direct, "o", color=color, markersize=5, markerfacecolor="white")
+        ax.set_xticks(x, [panel[3:] for panel in panels])
+        _style(ax, "", "")
+        ax.set_ylim(-0.04, 1.04)
+        ax.yaxis.set_major_formatter(lambda value, _: f"{value:.0%}")
+        ax.set_title(title, loc="left")
+        for position, name in [(1.5, "Inglés"), (5.6, "Español")]:
+            ax.text(position, -0.24, name, ha="center", transform=ax.get_xaxis_transform())
+    axes[0].set_ylabel("Proporción sobre τ")
+    axes[1].axhline(FPR_TARGET, color="#555555", linewidth=0.8, linestyle="--")
+    dots = [plt.Line2D([], [], marker="o", linestyle="", color="#555555", markerfacecolor=fill,
+                       markersize=5, label=name)
+            for fill, name in [("white", "sin plantilla"), ("#555555", "con plantilla")]]  # fmt: skip
+    fig.legend(handles=dots, frameon=False, ncol=2, loc="outside lower center")
+    _save(fig, path)
+    plt.close(fig)
+
+
+def make_paper_figures(results_dir: str, out_dir: str) -> None:
+    """The three figures of the paper, from the CSVs that make_report.py and result1b.py write."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    logging.getLogger("fontTools").setLevel(logging.WARNING)  # it logs every font table
+    matplotlib.rcParams.update({
+        "font.family": "STIXGeneral", "mathtext.fontset": "stix", "font.size": 8,
+        "axes.titlesize": 8, "axes.labelsize": 8, "legend.fontsize": 7.5,
+        "xtick.labelsize": 7.5, "ytick.labelsize": 7.5, "pdf.fonttype": 42,
+    })  # fmt: skip
+    results, out = Path(results_dir), Path(out_dir)
+    paper_layers(
+        pd.read_csv(results / "figures" / "fig1_layers.csv"),
+        pd.read_csv(results / "figures" / "fig2_transfer_gap.csv"),
+        out / "fig_layers.pdf",
+    )
+    paper_threshold(
+        pd.read_csv(results / "tables" / "result1b_threshold.csv"), out / "fig_threshold.pdf"
+    )
+    paper_wrapping(pd.read_csv(results / "figures" / "fig3_scores.csv"), out / "fig_wrap.pdf")

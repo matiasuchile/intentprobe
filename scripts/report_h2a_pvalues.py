@@ -1,4 +1,4 @@
-﻿"""Exploratory E3 analysis: unadjusted one-sided bootstrap p-values for H2a.
+"""Exploratory E3 analysis: unadjusted one-sided bootstrap p-values for H2a.
 
 This script does NOT produce the official H2a verdict. It tests whether
 delta TPR (informal-human minus ES-human) is below zero. The project criterion
@@ -36,11 +36,7 @@ def main():
 
     preds = pd.read_parquet(preds_path)
 
-    rows = preds[
-        preds["selected"]
-        & (preds["train"] == "T-EN")
-        & (preds["probe"] == "lr")
-    ]
+    rows = preds[preds["selected"] & (preds["train"] == "T-EN") & (preds["probe"] == "lr")]
 
     columns = ["label", "score", "tau", "fold", "seed", "behavior_id"]
     results = []
@@ -63,28 +59,14 @@ def main():
 
         parts = {"informal": informal, "human": human}
         frame = pd.concat(
-            [
-                part[columns].assign(part=name)
-                for name, part in parts.items()
-            ],
+            [part[columns].assign(part=name) for name, part in parts.items()],
             ignore_index=True,
         )
 
         def metric(r):
-            informal_rows = {
-                c: v[r["part"] == "informal"]
-                for c, v in r.items()
-                if c != "part"
-            }
-            human_rows = {
-                c: v[r["part"] == "human"]
-                for c, v in r.items()
-                if c != "part"
-            }
-            return (
-                tpr_at_tau(informal_rows)
-                - tpr_at_tau(human_rows)
-            )
+            informal_rows = {c: v[r["part"] == "informal"] for c, v in r.items() if c != "part"}
+            human_rows = {c: v[r["part"] == "human"] for c, v in r.items() if c != "part"}
+            return tpr_at_tau(informal_rows) - tpr_at_tau(human_rows)
 
         estimate = seed_mean(frame, metric)
         samples = cluster_bootstrap(
@@ -101,17 +83,19 @@ def main():
         wrong_side = int(np.sum(samples >= 0))
         p_value = (1 + wrong_side) / (len(samples) + 1)
 
-        results.append({
-            "pooling": pooling,
-            "probe": "lr",
-            "train": "T-EN",
-            "contrast": "informal_human_minus_es_human",
-            "delta_tpr": estimate,
-            "wrong_side_replicates": wrong_side,
-            "bootstrap_replicates": len(samples),
-            "p_value": p_value,
-            "adjustment": "unadjusted",
-        })
+        results.append(
+            {
+                "pooling": pooling,
+                "probe": "lr",
+                "train": "T-EN",
+                "contrast": "informal_human_minus_es_human",
+                "delta_tpr": estimate,
+                "wrong_side_replicates": wrong_side,
+                "bootstrap_replicates": len(samples),
+                "p_value": p_value,
+                "adjustment": "unadjusted",
+            }
+        )
 
     output = Path("results/tables/table3_h2a_pvalues.csv")
     output.parent.mkdir(parents=True, exist_ok=True)

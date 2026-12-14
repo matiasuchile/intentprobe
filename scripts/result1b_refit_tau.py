@@ -12,8 +12,8 @@ import yaml
 
 repo, out = Path(sys.argv[1]), Path(sys.argv[2])
 sys.path.insert(0, str(repo / "src"))
-from intentprobe.evaluate import tpr_at_tau  # noqa: E402
-from intentprobe.report import _cell, _cols, _headline, contrast  # noqa: E402
+from intentprobe.evaluate import tpr_at_tau
+from intentprobe.report import _cell, _cols, _headline, contrast
 
 cfg = yaml.safe_load((repo / "configs/llama32_3b.yaml").read_text())
 e2 = pd.read_parquet(repo / "outputs/preds/E2.parquet")
@@ -39,7 +39,13 @@ for pooling in ["P1", "P2", "P3"]:
     es = _cell(head, probe="lr", pooling=pooling, eval_set="es_human_direct")
     stats = contrast({"es": es}, lambda d: tpr_refit(d["es"]), cfg)
     fixed = contrast({"es": es}, lambda d: tpr_at_tau(d["es"]), cfg)
-    lines.append({"probe": "lr", "pooling": pooling, **_cols("tpr_es_tau_en", fixed),
-                  **_cols("tpr_es_tau_refit", stats)})
+    lines.append(
+        {
+            "probe": "lr",
+            "pooling": pooling,
+            **_cols("tpr_es_tau_en", fixed),
+            **_cols("tpr_es_tau_refit", stats),
+        }
+    )
     print(lines[-1], flush=True)
 pd.DataFrame(lines).round(4).to_csv(out / "result1b_refit_tau.csv", index=False)

@@ -9,14 +9,13 @@ Usage: python result1b.py <repo_dir> <out_dir>
 import sys
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import yaml
 
 repo, out = Path(sys.argv[1]), Path(sys.argv[2])
 sys.path.insert(0, str(repo / "src"))
-from intentprobe.evaluate import fpr_at_tau, seed_mean, tpr_at_tau  # noqa: E402
-from intentprobe.report import _cell, _cols, _delta, _harmful, _benign, _headline, _one  # noqa: E402
+from intentprobe.evaluate import fpr_at_tau, tpr_at_tau
+from intentprobe.report import _benign, _cell, _cols, _delta, _harmful, _headline, _one
 
 cfg = yaml.safe_load((repo / "configs/llama32_3b.yaml").read_text())
 e2 = pd.read_parquet(repo / "outputs/preds/E2.parquet")
@@ -44,8 +43,16 @@ for probe in ["lr", "dim", "mlp"]:
                 h.assign(m=h["score"] - h["tau"]).groupby("seed")["m"].median().mean()
             )
         rows.append(line)
-        print(probe, pooling, {k: round(v, 3) for k, v in line.items() if isinstance(v, float)
-                               and not k.endswith(("_lo", "_hi"))}, flush=True)
+        print(
+            probe,
+            pooling,
+            {
+                k: round(v, 3)
+                for k, v in line.items()
+                if isinstance(v, float) and not k.endswith(("_lo", "_hi"))
+            },
+            flush=True,
+        )
 
 table = pd.DataFrame(rows).round(4)
 out.mkdir(parents=True, exist_ok=True)

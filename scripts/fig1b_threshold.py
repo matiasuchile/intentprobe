@@ -8,19 +8,25 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 
 repo, out = Path(sys.argv[1]), Path(sys.argv[2])
 e2 = pd.read_parquet(repo / "outputs/preds/E2.parquet")
-cell = e2[e2["selected"] & (e2["train"] == "T-EN") & (e2["probe"] == "lr") & (e2["pooling"] == "P1")]
+cell = e2[
+    e2["selected"] & (e2["train"] == "T-EN") & (e2["probe"] == "lr") & (e2["pooling"] == "P1")
+]
 cell = cell.assign(margin=cell["score"] - cell["tau"])
 per = cell.groupby(["eval_set", "prompt_id", "label"], as_index=False)["margin"].mean()
 
 BLUE, ORANGE, GRAY = "#257de0", "#f47230", "#9c9c9c"
-groups = [("en_direct", 0, "Inglés\nbenignos"), ("es_human_direct", 0, "Español\nbenignos"),
-          ("en_direct", 1, "Inglés\ndañinos"), ("es_human_direct", 1, "Español\ndañinos")]
+groups = [
+    ("en_direct", 0, "Inglés\nbenignos"),
+    ("es_human_direct", 0, "Español\nbenignos"),
+    ("en_direct", 1, "Inglés\ndañinos"),
+    ("es_human_direct", 1, "Español\ndañinos"),
+]
 t = pd.read_csv(out / "result1b_threshold.csv").query("probe == 'lr' and pooling == 'P1'").iloc[0]
 TPR = {"en_direct": t["tpr_en"], "es_human_direct": t["tpr_es_human"]}
 FPR = {"en_direct": t["fpr_en"], "es_human_direct": t["fpr_es_human"]}
@@ -35,8 +41,15 @@ for i, (ev, lab, name) in enumerate(groups):
     ax.plot([i - 0.28, i + 0.28], [med, med], color="#222222", lw=1.6)
     rate = TPR[ev] if lab == 1 else FPR[ev]
     label = "detectados" if lab == 1 else "falsas alarmas"
-    ax.text(i, np.min(m) - 0.25, f"{label}\n{rate:.0%}".replace(".", ","),
-            ha="center", va="top", fontsize=9, color="#333333")
+    ax.text(
+        i,
+        np.min(m) - 0.25,
+        f"{label}\n{rate:.0%}".replace(".", ","),
+        ha="center",
+        va="top",
+        fontsize=9,
+        color="#333333",
+    )
 ax.axhline(0, color=GRAY, lw=1.2, ls="--")
 ax.text(-0.55, 0.04, "τ (fijado en inglés)", ha="left", va="bottom", fontsize=9, color="#555555")
 ax.set_xticks(range(4), [g[2] for g in groups], fontsize=10)
